@@ -1,0 +1,262 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Archive, ChevronDown, MapPin, Save, Tag } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
+
+import { logFoundItem } from "@/app/actions";
+import { ItemPhotoPicker, type SelectedPhoto } from "@/components/item-photo-picker";
+import { StayTimes } from "@/components/stay-times";
+import { Button } from "@/components/ui/button";
+import {
+  categories, isHotelDateTime,
+  type Category, type Room, type Stay,
+} from "@/lib/register";
+
+type FieldName = "category" | "description" | "date" | "time" | "location" | "shelf" | "stay";
+type FormErrors = Partial<Record<FieldName, string>>;
+
+function FieldError({ name, message }: { name: FieldName; message?: string }) {
+  return message ? <p id={`${name}-error`} className="field-error">{message}</p> : null;
+}
+
+export function LogItemForm({ rooms, stays }: { rooms: Room[]; stays: Stay[] }) {
+  const router = useRouter();
+  const saving = useRef(false);
+  const submissionId = useRef<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [location, setLocation] = useState("");
+  const [stayChoice, setStayChoice] = useState("");
+  const [errors, setErrors] = useState<FormErrors>({});
+  const [saveError, setSaveError] = useState("");
+  const [photo, setPhoto] = useState<SelectedPhoto | null>(null);
+  const [photoSaveError, setPhotoSaveError] = useState("");
+  const roomStays = stays.filter((stay) => stay.room === location);
+  const isRoom = rooms.some((room) => room.id === location);
+
+  function fieldState(name: FieldName, hintId?: string) {
+    return {
+      "aria-invalid": errors[name] ? true : undefined,
+      "aria-describedby": [hintId, errors[name] && `${name}-error`].filter(Boolean).join(" ") || undefined,
+    };
+  }
+
+  function clearError(event: FormEvent<HTMLFormElement>) {
+    const field = (event.target as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement).name as FieldName;
+    setErrors((current) => {
+      if (field === "location") return { ...current, location: undefined, stay: undefined };
+      return current[field] ? { ...current, [field]: undefined } : current;
+    });
+    setSaveError("");
+  }
+
+  async function save(form: HTMLFormElement, skipPhoto = false) {
+    if (saving.current) return;
+
+    const data = new FormData(form);
+    const category = String(data.get("category") ?? "") as Category;
+    const description = String(data.get("description") ?? "").trim();
+    const date = String(data.get("date") ?? "");
+    const time = String(data.get("time") ?? "");
+    const shelf = String(data.get("shelf") ?? "").trim();
+    const foundAt = `${date}T${time}`;
+    const matchingStay = roomStays.find((stay) => stay.id === stayChoice);
+    const issue: FormErrors = {};
+
+    if (!categories.includes(category)) issue.category = "Choose a category.";
+    if (!description) issue.description = "Describe the item.";
+    if (!isHotelDateTime(`${date}T00:00`)) {
+      issue.date = "Enter a valid date found.";
+    }
+    if (!isHotelDateTime(`2000-01-01T${time}`)) issue.time = "Enter the time found.";
+    if (!isRoom && location !== "lobby") issue.location = "Choose a room or the lobby.";
+    if (!shelf) issue.shelf = "Enter the storage shelf.";
+    if (isRoom && !matchingStay && stayChoice !== "later") {
+      issue.stay = "Choose a stay or select Match later.";
+    }
+
+    setErrors(issue);
+    setSaveError("");
+    const [firstError] = Object.keys(issue);
+    if (firstError) {
+      requestAnimationFrame(() => form.querySelector<HTMLElement>(`[name="${firstError}"]`)?.focus());
+      return;
+    }
+
+    saving.current = true;
+    setIsSaving(true);
+    setPhotoSaveError("");
+
+    const file = skipPhoto ? null : photo?.file;
+    if (skipPhoto) setPhoto(null);
+    submissionId.current ??= crypto.randomUUID();
+    data.set("submissionId", submissionId.current);
+    data.set("foundAt", foundAt);
+    data.set("location", location);
+    if (matchingStay) data.set("stayId", matchingStay.id);
+    if (file) data.set("photo", file);
+
+    try {
+      const result = await logFoundItem(data);
+      if (result.id) {
+        router.push(`/?saved=${result.id}`);
+        return;
+      }
+      if (result.photoError) {
+        setPhotoSaveError(result.photoError);
+      } else {
+        setSaveError(result.error ?? "The database couldn’t save the item. Try again.");
+      }
+    } catch {
+      if (file) {
+        setPhotoSaveError("The app couldn’t confirm the save. Retry with the photo or continue without it.");
+      } else {
+        setSaveError("The app couldn’t confirm the save. Your entries are still here. Try again.");
+      }
+    }
+    saving.current = false;
+    setIsSaving(false);
+  }
+
+  return (
+    <form className="log-form" noValidate onChange={clearError} onSubmit={(event) => {
+      event.preventDefault();
+      void save(event.currentTarget);
+    }}>
+      <div className="form-columns">
+        <section className="form-panel" aria-labelledby="item-heading">
+          <div className="form-panel-header">
+            <span className="section-icon"><Tag aria-hidden="true" size={19} strokeWidth={1.75} /></span>
+            <h2 id="item-heading">Item details</h2>
+          </div>
+          <div className="fields">
+            <div className="field">
+              <label htmlFor="category">Category</label>
+              <div className="select-wrap">
+                <select id="category" name="category" defaultValue="" required {...fieldState("category")}>
+                  <option value="" disabled>Choose a category</option>
+                  {categories.map((category) => <option key={category}>{category}</option>)}
+                </select>
+                <ChevronDown aria-hidden="true" size={16} />
+              </div>
+              <FieldError name="category" message={errors.category} />
+            </div>
+            <div className="field">
+              <label htmlFor="description">Description</label>
+              <textarea
+                id="description" name="description" rows={4} required maxLength={1000}
+                placeholder="e.g. White USB-C charger with a coiled cable"
+                {...fieldState("description")}
+              />
+              <FieldError name="description" message={errors.description} />
+            </div>
+            <div className="date-time-fields">
+              <div className="field">
+                <label htmlFor="date">Date found</label>
+                <input id="date" name="date" type="date" required {...fieldState("date", "found-time-hint")} />
+                <FieldError name="date" message={errors.date} />
+              </div>
+              <div className="field">
+                <label htmlFor="time">Time found</label>
+                <input id="time" name="time" type="time" required {...fieldState("time", "found-time-hint")} />
+                <FieldError name="time" message={errors.time} />
+              </div>
+            </div>
+            <p className="field-hint" id="found-time-hint">Use the hotel’s local date and time.</p>
+            <ItemPhotoPicker
+              photo={photo} disabled={isSaving}
+              onChange={(selection) => {
+                setPhoto(selection);
+                setPhotoSaveError("");
+              }}
+            />
+          </div>
+        </section>
+
+        <section className="form-panel" aria-labelledby="location-heading">
+          <div className="form-panel-header">
+            <span className="section-icon"><MapPin aria-hidden="true" size={19} strokeWidth={1.75} /></span>
+            <h2 id="location-heading">Location &amp; storage</h2>
+          </div>
+          <div className="fields">
+            <div className="field">
+              <label htmlFor="location">Found at</label>
+              <div className="select-wrap">
+                <select
+                  id="location" name="location" value={location} required {...fieldState("location")}
+                  onChange={(event) => {
+                    setLocation(event.target.value);
+                    setStayChoice("");
+                  }}
+                >
+                  <option value="" disabled>Choose a location</option>
+                  <optgroup label="Guest rooms">
+                    {rooms.map((room) => <option key={room.id} value={room.id}>{room.label}</option>)}
+                  </optgroup>
+                  <optgroup label="Shared areas"><option value="lobby">Lobby</option></optgroup>
+                </select>
+                <ChevronDown aria-hidden="true" size={16} />
+              </div>
+              <FieldError name="location" message={errors.location} />
+            </div>
+            <div className="field">
+              <label htmlFor="shelf">Storage shelf</label>
+              <input
+                id="shelf" name="shelf" type="text" placeholder="e.g. Cupboard A, Shelf 2"
+                required maxLength={120} {...fieldState("shelf")}
+              />
+              <FieldError name="shelf" message={errors.shelf} />
+            </div>
+            {isRoom && (
+              <fieldset className="stay-fieldset" {...fieldState("stay", "stay-hint")}>
+                <legend>Link a guest stay</legend>
+                <p id="stay-hint" className="field-hint">Check the stay dates before choosing a guest.</p>
+                {roomStays.map((stay) => (
+                  <label className="stay-option" key={stay.id}>
+                    <input
+                      type="radio" name="stay" value={stay.id} required
+                      checked={stayChoice === stay.id} onChange={() => setStayChoice(stay.id)}
+                      {...fieldState("stay")}
+                    />
+                    <span className="stay-option-copy"><strong>{stay.guest}</strong><StayTimes stay={stay} /></span>
+                  </label>
+                ))}
+                <label className="stay-option">
+                  <input
+                    type="radio" name="stay" value="later" required
+                    checked={stayChoice === "later"} onChange={() => setStayChoice("later")}
+                    {...fieldState("stay")}
+                  />
+                  <span className="stay-option-copy"><strong>Match later</strong></span>
+                </label>
+                <FieldError name="stay" message={errors.stay} />
+              </fieldset>
+            )}
+            {location === "lobby" && (
+              <p className="shared-location-note" role="status">
+                <Archive aria-hidden="true" size={16} /> The lobby item will be saved with no known guest.
+              </p>
+            )}
+          </div>
+        </section>
+      </div>
+
+      {saveError && <p className="save-error" role="alert">{saveError}</p>}
+      {photoSaveError && <p className="database-notice photo-save-error" role="alert">{photoSaveError}</p>}
+      <div className="form-actions">
+        <Button asChild variant="outline"><Link href="/">Cancel</Link></Button>
+        {photoSaveError && photo && (
+          <Button type="button" variant="outline" disabled={isSaving} onClick={(event) => {
+            if (event.currentTarget.form) void save(event.currentTarget.form, true);
+          }}>
+            Save without photo
+          </Button>
+        )}
+        <Button type="submit" disabled={isSaving}>
+          <Save aria-hidden="true" />{isSaving ? "Saving…" : photoSaveError ? "Retry with photo" : "Save item"}
+        </Button>
+      </div>
+    </form>
+  );
+}
