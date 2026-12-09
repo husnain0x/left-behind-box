@@ -76,12 +76,12 @@ export async function listFoundItems() {
            COALESCE(r.label, 'Lobby') AS "locationName",
            to_char(i.found_at, 'YYYY-MM-DD"T"HH24:MI') AS "foundAt",
            i.shelf, i.stay_id AS "stayId", i.legacy_id AS "legacyId",
-           (i.photo_pathname IS NOT NULL) AS "hasPhoto",
+           (i.photo_pathname IS NOT NULL AND i.category NOT IN ('Passport','Bank card','Wallet')) AS "hasPhoto",
            i.found_at AT TIME ZONE hotel_time_zone() AS "foundInstant", i.hold_until AS "holdUntil",
            COALESCE(i.donated_at, h.recorded_at) AS "custodyEndedAt", i.donated_at AS "donatedAt",
            statement_timestamp() AS "asOf",
-           (c.id IS NOT NULL AND review.decision IS DISTINCT FROM 'declined') AS "activeClaim",
-           review.pickup_deadline AS "pickupDeadline", h.method AS "custodyMethod",
+           (claims.awaiting_review > 0 OR claims.disputed OR claims.approved_claim_id IS NOT NULL) AS "activeClaim",
+           claims.pickup_deadline AS "pickupDeadline", h.method AS "custodyMethod",
            CASE WHEN s.id IS NOT NULL THEN json_build_object(
              'guest', s.guest_name,
              'checkIn', to_char(s.check_in, 'YYYY-MM-DD"T"HH24:MI'),
@@ -91,8 +91,7 @@ export async function listFoundItems() {
     LEFT JOIN rooms AS r ON r.id = i.room_id
     LEFT JOIN guest_stays AS s ON s.id = i.stay_id
     LEFT JOIN claim_handovers h ON h.item_id = i.id
-    LEFT JOIN guest_claims c ON c.item_id = i.id
-    LEFT JOIN claim_reviews review ON review.item_id = i.id
+    JOIN item_release_state claims ON claims.id = i.id
     ORDER BY i.item_number DESC
   `);
   return rows;
@@ -100,7 +99,7 @@ export async function listFoundItems() {
 
 export async function findItemPhoto(id: string) {
   const { rows: [item] } = await database().query<{ photo_pathname: string | null }>(
-    "SELECT photo_pathname FROM found_items WHERE id = $1",
+    "SELECT photo_pathname FROM found_items WHERE id = $1 AND category NOT IN ('Passport','Bank card','Wallet')",
     [id],
   );
   return item?.photo_pathname ?? null;

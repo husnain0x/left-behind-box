@@ -6,14 +6,25 @@ export async function readDashboard() {
   const [items, settings] = await Promise.all([
     database().query<{
       id: string; location: string; shelf: string; bucket: DashboardBucket;
-      deadline: Date | null; description: string; asOf: Date; nextTransition: Date | null;
+      deadline: Date | null; description: string; reason: string | null; asOf: Date; nextTransition: Date | null;
     }>(`
       WITH custody AS MATERIALIZED (SELECT * FROM item_custody)
-      SELECT i.id, COALESCE(rooms.label, 'Lobby') AS location, i.shelf, i.description, c.bucket,
-        CASE c.bucket WHEN 'pickup' THEN c.pickup_deadline WHEN 'claims' THEN NULL ELSE c.hold_until END AS deadline,
+      SELECT i.id, COALESCE(rooms.label, 'Lobby') AS location, i.shelf, i.description, queue.bucket, queue.reason,
+        CASE queue.bucket WHEN 'pickup' THEN c.pickup_deadline WHEN 'expiring' THEN c.hold_until WHEN 'donation' THEN c.hold_until END AS deadline,
         statement_timestamp() AS "asOf", (SELECT min(next_transition) FROM custody) AS "nextTransition"
       FROM custody c JOIN found_items i ON i.id = c.id LEFT JOIN rooms ON rooms.id = i.room_id
-      WHERE c.bucket IS NOT NULL ORDER BY deadline NULLS LAST, i.item_number
+      JOIN item_release_state s ON s.id=i.id
+      CROSS JOIN LATERAL (
+        SELECT c.bucket, NULL::text AS reason WHERE c.bucket IS NOT NULL
+        UNION ALL SELECT 'disputed', 'Competing claimants. A manager must verify one claim.'
+          WHERE s.disputed AND c.bucket IS NOT NULL
+        UNION ALL SELECT 'sensitive',
+          CASE WHEN s.approval_on_hold THEN 'A manager must confirm the earlier approval.'
+               WHEN s.disputed THEN 'Resolve the dispute and confirm manager approval.'
+               ELSE 'This sensitive claim needs manager approval.' END
+          WHERE s.sensitive_pending AND c.bucket IS NOT NULL
+      ) queue
+      ORDER BY deadline NULLS LAST, i.item_number
     `),
     database().query<{ hold_days: number }>("SELECT hold_days FROM hotel_hold_settings WHERE singleton"),
   ]);

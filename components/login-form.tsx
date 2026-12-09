@@ -4,7 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 
-export function LoginForm() {
+export function LoginForm({ destination }: { destination: string }) {
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
   const submitting = useRef(false);
@@ -30,7 +30,7 @@ export function LoginForm() {
         }),
       });
       if (response.ok) {
-        window.location.replace("/");
+        window.location.replace(destination);
         return;
       }
       if (response.status === 429) {

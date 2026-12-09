@@ -423,7 +423,7 @@ button { cursor: pointer; }
 .review-confirm, .claim-timeline { padding-top: 10px; border-top: 1px solid var(--border); }
 .claim-timeline h3 { font-size: 0.875rem; font-weight: 750; }
 .claim-timeline { margin-top: 16px; }
-.dashboard-counts { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; }
+.dashboard-counts { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
 .dashboard-counts a { display: grid; gap: 3px; padding: 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
 .dashboard-counts a[aria-current], .dashboard-counts a:hover { border-color: #649078; background: var(--accent); }
 .dashboard-counts strong { font-size: 1.75rem; line-height: 1; }
@@ -637,4 +637,29 @@ button { cursor: pointer; }
   .brand { font-size: 1rem; }
   .register-hero { padding-inline: 19px; }
   .date-time-fields { grid-template-columns: minmax(0, 1fr); }
+}
+
+.label-panel { max-width: 420px; margin-inline: auto; text-align: center; padding: 24px; }
+.printed-label { display: grid; justify-items: center; gap: 8px; }
+.printed-label img { width: min(100%, 256px); height: auto; }
+.label-instructions { margin-top: 12px; }
+.form-panel.fields { min-width: 0; overflow-wrap: anywhere; }
+.claim-workflow { display: grid; gap: 16px; min-width: 0; overflow-wrap: anywhere; }
+.claim-workflow select { width: 100%; }
+.claim-followup { border-inline-start: 2px solid var(--muted); padding-inline-start: 12px; margin-block: 10px; }
+
+@media (max-width: 760px) {
+  .header-inner:not(.signed-in) { flex-wrap: wrap; gap: 4px; }
+  .header-tools, .staff-nav { flex-wrap: wrap; }
+  .staff-nav { flex: 1 0 100%; }
+  .staff-nav .header-link { min-height: 44px; }
+  .field select, .field textarea, .field input { min-width: 0; max-width: 100%; }
+}
+
+@media print {
+  body:has(.label-page) { background: white; }
+  .label-page { margin: 0; padding: 0; }
+  .label-page .label-panel { margin: 0; padding: 0; border: 0; box-shadow: none; width: 64mm; }
+  body:has(.label-page) .site-header, .label-page .back-link,
+  .label-page .print-label-button, .label-page .label-instructions { display: none; }
 }

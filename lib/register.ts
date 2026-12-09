@@ -4,6 +4,11 @@ export const categories = [
   "Accessories",
   "Keys",
   "Documents",
+  "Passport",
+  "Bank card",
+  "Wallet",
+  "Phone",
+  "Laptop",
   "Personal care",
   "Other",
 ] as const;

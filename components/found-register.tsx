@@ -70,6 +70,7 @@ function ItemRow({ item, canReviewClaims, initiallyOpen }: { item: RegisterItem;
           <p className="eyebrow dialog-eyebrow"><Tag aria-hidden="true" size={15} /> Item details</p>
           <DialogTitle className="dialog-title">{item.id}</DialogTitle>
           <DialogDescription className="dialog-subtitle">{item.category}</DialogDescription>
+          <Link className="back-link" href={`/items/${item.id}/label`}>Print QR label</Link>
           {(item.hasPhoto || canReviewClaims) && (
               <div className={canReviewClaims ? "claim-detail-grid" : "claim-detail"}>
               {item.hasPhoto && <dl><ItemPhoto id={item.id} /></dl>}
@@ -116,7 +117,7 @@ function ItemRow({ item, canReviewClaims, initiallyOpen }: { item: RegisterItem;
               )}
             </div>
           </dl>
-          {claim?.item && <ClaimTimeline item={claim.item} custodyEvents={claim.events ?? []} />}
+          {claim?.item && <ClaimTimeline data={claim} />}
         </DialogContent>
       </Dialog>
     </li>

@@ -6,6 +6,7 @@ import { itemIdPattern, transaction } from "@/lib/claims";
 import { isHotelDateTime } from "@/lib/register";
 import { canManageCustody } from "@/lib/staff-roles";
 import { getStaff } from "@/lib/staff-session";
+import { hasPrivateIdentifiers, privateDetailsHint } from "@/lib/item-safety";
 
 async function getManager() {
   const staff = await getStaff();
@@ -39,6 +40,7 @@ export async function decideCustody(itemId: string, form: FormData) {
       (decision === "extended" ? !isHotelDateTime(deadline) : decision !== "donated" || form.get("confirmed") !== itemId)) {
     return { error: "Enter the required details and confirm the decision." };
   }
+  if (hasPrivateIdentifiers(details)) return { error: privateDetailsHint };
   try {
     const result = await transaction(async (client) => {
       // Claim submission takes the same lock before checking custody.

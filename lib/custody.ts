@@ -4,6 +4,8 @@ export const dashboardBuckets = {
   pickup: "Ready for pickup",
   expiring: "Hold expires in the next 7 days",
   donation: "Donation review",
+  disputed: "Disputed",
+  sensitive: "Sensitive",
 };
 export type DashboardBucket = keyof typeof dashboardBuckets;
 

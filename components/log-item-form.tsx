@@ -13,6 +13,7 @@ import {
   categories, isHotelDateTime,
   type Category, type Room, type Stay,
 } from "@/lib/register";
+import { allowsItemPhoto, hasPrivateIdentifiers, mentionsWalletContents, privateDetailsHint, requiresSecureStorage, secureStoragePattern } from "@/lib/item-safety";
 
 type FieldName = "category" | "description" | "date" | "time" | "location" | "shelf" | "stay";
 type FormErrors = Partial<Record<FieldName, string>>;
@@ -27,6 +28,7 @@ export function LogItemForm({ rooms, stays }: { rooms: Room[]; stays: Stay[] }) 
   const submissionId = useRef<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [location, setLocation] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("");
   const [stayChoice, setStayChoice] = useState("");
   const [errors, setErrors] = useState<FormErrors>({});
   const [saveError, setSaveError] = useState("");
@@ -34,6 +36,7 @@ export function LogItemForm({ rooms, stays }: { rooms: Room[]; stays: Stay[] }) 
   const [photoSaveError, setPhotoSaveError] = useState("");
   const roomStays = stays.filter((stay) => stay.room === location);
   const isRoom = rooms.some((room) => room.id === location);
+  const secure = requiresSecureStorage(selectedCategory);
 
   function fieldState(name: FieldName, hintId?: string) {
     return {
@@ -65,13 +68,16 @@ export function LogItemForm({ rooms, stays }: { rooms: Room[]; stays: Stay[] }) 
     const issue: FormErrors = {};
 
     if (!categories.includes(category)) issue.category = "Choose a category.";
-    if (!description) issue.description = "Describe the item.";
+    if (!requiresSecureStorage(category) && !description) issue.description = "Describe the item.";
+    if (hasPrivateIdentifiers(description)) issue.description = privateDetailsHint;
+    if (category === "Wallet" && mentionsWalletContents(description)) issue.description = "Describe the wallet’s exterior only.";
     if (!isHotelDateTime(`${date}T00:00`)) {
       issue.date = "Enter a valid date found.";
     }
     if (!isHotelDateTime(`2000-01-01T${time}`)) issue.time = "Enter the time found.";
     if (!isRoom && location !== "lobby") issue.location = "Choose a room or the lobby.";
     if (!shelf) issue.shelf = "Enter the storage shelf.";
+    if (requiresSecureStorage(category) && !secureStoragePattern.test(shelf)) issue.shelf = "Use a reference such as SAFE-A-2.";
     if (isRoom && !matchingStay && stayChoice !== "later") {
       issue.stay = "Choose a stay or select Match later.";
     }
@@ -88,7 +94,7 @@ export function LogItemForm({ rooms, stays }: { rooms: Room[]; stays: Stay[] }) 
     setIsSaving(true);
     setPhotoSaveError("");
 
-    const file = skipPhoto ? null : photo?.file;
+    const file = skipPhoto || !allowsItemPhoto(category) ? null : photo?.file;
     if (skipPhoto) setPhoto(null);
     submissionId.current ??= crypto.randomUUID();
     data.set("submissionId", submissionId.current);
@@ -134,7 +140,14 @@ export function LogItemForm({ rooms, stays }: { rooms: Room[]; stays: Stay[] }) 
             <div className="field">
               <label htmlFor="category">Category</label>
               <div className="select-wrap">
-                <select id="category" name="category" defaultValue="" required {...fieldState("category")}>
+                <select id="category" name="category" value={selectedCategory} onChange={event => {
+                  const next = event.target.value;
+                  setSelectedCategory(next);
+                  if (!allowsItemPhoto(next)) {
+                    setPhoto(null);
+                    setPhotoSaveError("");
+                  }
+                }} required {...fieldState("category")}>
                   <option value="" disabled>Choose a category</option>
                   {categories.map((category) => <option key={category}>{category}</option>)}
                 </select>
@@ -142,15 +155,22 @@ export function LogItemForm({ rooms, stays }: { rooms: Room[]; stays: Stay[] }) 
               </div>
               <FieldError name="category" message={errors.category} />
             </div>
-            <div className="field">
-              <label htmlFor="description">Description</label>
+            {!secure && <div className="field" key={selectedCategory === "Wallet" ? "wallet" : "regular"}>
+              <label htmlFor="description">{selectedCategory === "Wallet" ? "Exterior description only" : "Description"}</label>
               <textarea
                 id="description" name="description" rows={4} required maxLength={1000}
-                placeholder="e.g. White USB-C charger with a coiled cable"
+                placeholder={selectedCategory === "Wallet" ? "e.g. Brown leather with a scuffed corner" : "e.g. White USB-C charger with a coiled cable"}
                 {...fieldState("description")}
               />
               <FieldError name="description" message={errors.description} />
-            </div>
+            </div>}
+            <p className="field-hint">{privateDetailsHint}</p>
+            <fieldset className="stay-fieldset">
+              <legend>Release flags</legend>
+              <label><input type="checkbox" name="highValue" /> High-value</label><br />
+              <label><input type="checkbox" name="sensitive" /> Sensitive</label>
+              {secure && <p className="field-hint">This category always requires manager approval.</p>}
+            </fieldset>
             <div className="date-time-fields">
               <div className="field">
                 <label htmlFor="date">Date found</label>
@@ -164,13 +184,13 @@ export function LogItemForm({ rooms, stays }: { rooms: Room[]; stays: Stay[] }) 
               </div>
             </div>
             <p className="field-hint" id="found-time-hint">Use the hotel’s local date and time.</p>
-            <ItemPhotoPicker
+            {allowsItemPhoto(selectedCategory) ? <ItemPhotoPicker
               photo={photo} disabled={isSaving}
               onChange={(selection) => {
                 setPhoto(selection);
                 setPhotoSaveError("");
               }}
-            />
+            /> : <p className="field-hint">Photo uploads are disabled for this category.</p>}
           </div>
         </section>
 
@@ -201,9 +221,9 @@ export function LogItemForm({ rooms, stays }: { rooms: Room[]; stays: Stay[] }) 
               <FieldError name="location" message={errors.location} />
             </div>
             <div className="field">
-              <label htmlFor="shelf">Storage shelf</label>
+              <label htmlFor="shelf">{secure ? "Secure storage reference" : "Storage shelf"}</label>
               <input
-                id="shelf" name="shelf" type="text" placeholder="e.g. Cupboard A, Shelf 2"
+                id="shelf" name="shelf" type="text" placeholder={secure ? "e.g. SAFE-A-2" : "e.g. Cupboard A, Shelf 2"}
                 required maxLength={120} {...fieldState("shelf")}
               />
               <FieldError name="shelf" message={errors.shelf} />

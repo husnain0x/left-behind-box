@@ -33,6 +33,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                       <UsersRound aria-hidden="true" size={17} strokeWidth={1.8} />
                       Guest stays
                     </Link>
+                    <Link className="header-link" href="/reports" prefetch={false}>Lost item reports</Link>
                     {canManageCustody(staff.role) && <Link className="header-link" href="/manager" prefetch={false}>Manager dashboard</Link>}
                   </nav>
                 )}
@@ -52,6 +53,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                 </div>
               </div>
             )}
+            {!staff && <Link className="header-link" href="/report">Report a lost item</Link>}
           </div>
         </header>
         {children}

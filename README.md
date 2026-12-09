@@ -15,7 +15,7 @@ Import the private GitHub repository into the [Vercel dashboard](https://vercel.
 | `RESEND_API_KEY` | Resend key with sending access. |
 | `CLAIM_FROM_EMAIL` | Approved Resend sender address. |
 | `CLAIM_BASE_URL` | Exactly the same HTTPS origin as `BETTER_AUTH_URL`. |
-| `CLAIM_TEST_RECIPIENT` | The single approved classroom inbox. The app blocks email to other recipients when this is set. |
+| `CLAIM_TEST_RECIPIENT` | One valid approved inbox. The app blocks all sends when this is blank, missing, or invalid. |
 
 Use a fresh Neon database and run `npm.cmd run db:setup` and `npm.cmd run staff:setup` with that database connection and the fresh authentication secret in the setup process. Keep the online staff passwords separate from local passwords. Open the production URL in a browser with no staff or Vercel session to confirm that the public guest route is reachable and the staff routes ask for a login. Use the production domain for email, and turn off Resend click tracking for claim links.
 
@@ -79,6 +79,7 @@ Add these settings to `.env.local` and restart the preview.
 RESEND_API_KEY="<paste your sending key here>"
 CLAIM_FROM_EMAIL="onboarding@resend.dev"
 CLAIM_BASE_URL="http://127.0.0.1:3000"
+CLAIM_TEST_RECIPIENT="<enter one approved inbox>"
 ```
 
 Run `npm.cmd run db:setup` to add the claim tables. The loopback link opens on the computer running the local preview. For a guest on another device, use the app’s reachable HTTPS origin as `CLAIM_BASE_URL`. Leave Resend click tracking off for these private links.
@@ -94,7 +95,7 @@ Run `npm.cmd run db:setup` to add reviews and handovers. Existing submitted clai
 3. To save the decision without emailing, leave **Send approval email now** unchecked. Use **Send approval email** or **Retry approval email** later if needed. Retrying keeps the original deadline. If a delivery is unconfirmed past the safe retry window, check the Resend history before contacting the guest.
 4. After the item actually leaves hotel custody, choose **Record pickup** or **Record shipment**. The app records the staff member and time, and shares shipment tracking on the original guest claim link. The same item can have only one handover.
 
-The original claim link shows the outcome after review for 30 days after the latest of the decision, pickup deadline, or handover. The timestamp in the timeline for older items may be the found time, because their logging time was never stored.
+Previously reviewed links from before the claim workflow migration retain outcome access for 30 days after the latest of the decision, pickup deadline, or handover. New links expire 24 hours after issue. The timestamp in the timeline for older items may be the found time, because their logging time was never stored.
 
 ## Manager dashboard and the one-minute demo
 
@@ -106,6 +107,40 @@ The hotel time zone is **Asia/Karachi**. Earlier item dates are interpreted as t
 2. In PowerShell in this project folder with the portable Node.js runtime on your path, run `npm.cmd run demo:holds`. Refresh the dashboard once to load the new records. Each run creates two clearly labeled fictional items and prints their IDs. The normal hold setting stays as it was.
 3. Keep the dashboard open. **DEMO — one-minute hold** moves into **Donation review** when its deadline passes. Choose **Extend hold**, enter a future time and a reason, and confirm. It leaves the list.
 4. On **DEMO — expired hold for donation**, choose **Record donation**, enter a fictional organization, and confirm the displayed item ID. Open that item from the register to see its **Donated** status and timeline.
+
+## Lost item reports, QR labels, and claim follow-ups
+
+Run `npm.cmd run db:setup` with the intended database before starting this version of the app. The migration preserves the existing private links, claim descriptions, review decisions, and handover records. Fresh claim links last 24 hours from issue. Opening, refreshing, and answering through a link leave its expiry unchanged. Previously reviewed links retain their original outcome access period.
+
+1. **Report and match.** Open **Report a lost item** as a guest. As front desk or manager, open **Lost item reports**, compare the report with the register, and match it to an item. Open that item, choose the report contact, and confirm the recipient before sending a claim invitation.
+2. **Label an item.** Open any item as staff and choose **Print QR label**. The label contains the item ID and a link to its staff detail view. A scan on a signed-out phone asks for staff login and then opens the item. Set `BETTER_AUTH_URL` to the address staff devices can reach. The loopback address works for testing on the same computer.
+3. **Ask for detail.** Choose **Needs more detail**, write a question, and save it. The guest can reply from the existing link. Use **Issue fresh claim link** if the original expired or the guest needs another email. The reply appears alongside the original description and in the item timeline.
+4. **Resolve a dispute.** Each distinct email address can submit one claim per item. A second claimant reopens review and stops release, including when front desk already approved a claim. With the item open, a manager chooses the verified claimant and records why. Only the verified, approved claim can be used for pickup or shipment.
+5. **Handle sensitive items.** Use **Passport** or **Bank card** and an internal reference such as `SAFE-A-2`. Staff verify ownership in person, and a manager approves release. Use exterior details for **Wallet**. These categories have photo uploads disabled. For a phone or laptop collected in person, confirm **Guest demonstrated unlock at pickup** without recording the unlock information. Keep PINs, passwords, and document or card numbers out of reports, questions, replies, and staff notes.
+
+## Release flags and manager queues
+
+Run `npm.cmd run db:setup` before starting this version. Migration 009 adds release flags and their history. It carries forward completed handovers and earlier approvals for passport and bank-card claims.
+
+- **High-value** and **Sensitive** are independent controls on **Log an item**. Managers can edit them from the item details while the item is still in custody. The timeline records who changed the flags and who approved release.
+- A high-value item requires an approved claim from front desk or a manager. Sensitive items require manager approval, including items with both flags. Upgrading an already approved item to Sensitive pauses pickup and shipment until a manager chooses **Approve sensitive release**. The prior approval and deadline stay in the history. Passports and bank cards always require manager approval and in-person pickup.
+- **Disputed** shows items in custody with competing claimants who still need a manager’s selection. The item leaves this queue once a manager verifies an eligible claim, every claim is declined, or the item leaves custody. A new claimant can reopen the dispute.
+- **Sensitive** shows sensitive items in custody with an active claim and no effective manager clearance. A case can also appear under **Disputed**. It leaves when the selected claim has manager clearance, all claims are declined, a manager clears the manual flag on an ordinary category, or the item leaves custody.
+
+## Run isolated acceptance checks
+
+Use a freshly created local PostgreSQL database or disposable Neon branch. Connect to it first and verify the database name and server or branch identity. In a separate PowerShell session, set `DATABASE_URL` for that process to the verified test connection. This overrides the project’s `.env.local`. Use a separate `BETTER_AUTH_SECRET`, fictional accounts and stays, and a separate loopback `BETTER_AUTH_URL` and `CLAIM_BASE_URL` for the test server.
+
+```powershell
+npm.cmd run test:email
+npm.cmd run db:setup
+npm.cmd run staff:setup
+npm.cmd run lint
+npx.cmd --no-install tsc --noEmit
+npm.cmd run build
+```
+
+Run the email unit test with the project’s portable Node.js 24 runtime. It intercepts the transport and requires zero sends for rejected recipients. For browser checks, use only mock credentials and a transport that captures outgoing Resend messages locally. Set the test server’s `CLAIM_TEST_RECIPIENT` to a single fictional inbox. Use an isolated private Blob store or a mock that serves a fixture photo and blocks provider writes. Run the one-minute hold script from the same test shell. To rehearse a dispute, log two similar items and match both fictional claimants to the same item using separate public reports. In a test with one allowlisted address, provision the second private link as a fixture. Approve the first claim, submit the second, and check both handover actions before and after the manager’s decision.
 
 ## Try the three staff roles
 

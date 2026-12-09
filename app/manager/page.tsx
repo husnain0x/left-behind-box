@@ -41,7 +41,7 @@ export default async function ManagerPage({ searchParams }: { searchParams: Prom
                   <span>{row.location}</span><span className="shelf-text">{row.shelf}</span>
                   {row.deadline ? <span className={active === "pickup" && row.deadline <= data.asOf ? "error-text" : undefined}>
                     {hotelDate(row.deadline)}<br /><strong>{deadlineStatus(row.deadline, data.asOf)}</strong>
-                  </span> : <span>Review pending</span>}
+                  </span> : <span>{row.reason ?? "Review pending"}</span>}
                   <span className="dashboard-description">{row.description}</span>
                 </div>
                 {active === "donation" && <CustodyDecision id={row.id} />}

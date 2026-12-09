@@ -18,7 +18,7 @@ async function setup() {
 
   let client;
   try {
-    const [schema, seed, staffMigration, photoMigration, claimMigration, reviewMigration, custodyMigration] = await Promise.all([
+    const [schema, seed, staffMigration, photoMigration, claimMigration, reviewMigration, custodyMigration, reportsMigration, workflowMigration, flagMigration] = await Promise.all([
       readFile(new URL("../db/schema.sql", import.meta.url), "utf8"),
       readFile(new URL("../db/seed.sql", import.meta.url), "utf8"),
       readFile(new URL("../db/migrations/003a-staff-auth.sql", import.meta.url), "utf8"),
@@ -26,6 +26,9 @@ async function setup() {
       readFile(new URL("../db/migrations/004-guest-claims.sql", import.meta.url), "utf8"),
       readFile(new URL("../db/migrations/005-claim-review.sql", import.meta.url), "utf8"),
       readFile(new URL("../db/migrations/006-custody.sql", import.meta.url), "utf8"),
+      readFile(new URL("../db/migrations/007-reports.sql", import.meta.url), "utf8"),
+      readFile(new URL("../db/migrations/008-claim-workflow.sql", import.meta.url), "utf8"),
+      readFile(new URL("../db/migrations/009-release-flags.sql", import.meta.url), "utf8"),
     ]);
     client = new pg.Client({ connectionString, connectionTimeoutMillis: 10000, enableChannelBinding: true });
     await client.connect();
@@ -37,6 +40,9 @@ async function setup() {
     await client.query(claimMigration);
     await client.query(reviewMigration);
     await client.query(custodyMigration);
+    await client.query(reportsMigration);
+    await client.query(workflowMigration);
+    await client.query(flagMigration);
     await client.query("COMMIT");
     console.log("Database is ready. Demo rooms, stays, staff tables, and photo fields are present.");
   } catch (error) {

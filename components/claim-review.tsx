@@ -1,46 +1,63 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { getClaimDetails, recordClaimHandover, reviewClaim, sendClaimApprovalEmail } from "@/app/claim-actions";
+import { approveSensitiveRelease, askClaimQuestion, getClaimDetails, recordClaimHandover, reviewClaim, sendClaimApprovalEmail } from "@/app/claim-actions";
 import { Button } from "@/components/ui/button";
 import { claimDate } from "@/lib/claim-outcome";
 import { formatDate, formatTime } from "@/lib/register";
 import { deadlineStatus } from "@/lib/custody";
+import { isUnlockable, privateDetailsHint, requiresSecureStorage } from "@/lib/item-safety";
 
-type Item = NonNullable<Awaited<ReturnType<typeof getClaimDetails>>["item"]>;
-type Step = "approved" | "declined" | "pickup" | "shipment";
+type Details = Awaited<ReturnType<typeof getClaimDetails>>;
+type Item = NonNullable<Details["item"]>;
+type Claim = NonNullable<Details["claims"]>[number];
+type Step = "approved" | "declined" | "pickup" | "shipment" | "question";
 const emailLabels: Record<string, string> = {
   unsent: "Not sent", failed: "Send failed", uncertain: "Delivery unconfirmed", accepted: "Accepted by Resend",
 };
 
-type HoldEvents = NonNullable<Awaited<ReturnType<typeof getClaimDetails>>["events"]>;
-
-export function ClaimTimeline({ item, custodyEvents }: { item: Item; custodyEvents: HoldEvents }) {
-  const events: { label: string; date: Date }[] = custodyEvents.map(({ decision, manager, details, deadline, date }) => ({
+export function ClaimTimeline({ data }: { data: Details }) {
+  const item = data.item;
+  if (!item) return null;
+  const events: { label: string; date: Date }[] = (data.events ?? []).map(({ decision, manager, details, deadline, date }) => ({
     label: decision === "extended" ? `Hold extended · ${manager} · ${details} · New deadline ${deadline && claimDate(deadline)}` :
       `Donated · ${manager} · ${details}`,
     date,
   }));
-  if (item.submittedAt) events.push({ label: "Claim submitted", date: item.submittedAt });
-  if (item.decidedAt) {
-    events.push({ label: `Claim ${item.decision} · ${item.reviewer}`, date: item.decidedAt });
-    if (item.decision === "approved" && item.emailAt) events.push({ label: `Approval email · ${emailLabels[item.emailStatus ?? "unsent"]}`, date: item.emailAt });
+  for (const claim of data.claims ?? []) {
+    events.push({ label: "Claim submitted · " + claim.email, date: claim.submittedAt });
+    for (const followup of claim.followups) {
+      events.push({ label: "More detail requested · " + followup.askedBy, date: new Date(followup.askedAt) });
+      if (followup.answeredAt) events.push({ label: "Guest replied · " + claim.email, date: new Date(followup.answeredAt) });
+    }
+    if (claim.decidedAt) events.push({ label: `Claim ${claim.decision} · ${claim.reviewer} · ${claim.email}`, date: claim.decidedAt });
+    if (claim.managerApprovedAt) events.push({ label: `Manager approved sensitive release · ${claim.managerApprovedBy} · ${claim.email}`, date: claim.managerApprovedAt });
+    if (claim.emailAt) events.push({ label: `Approval email · ${emailLabels[claim.emailStatus ?? "unsent"]} · ${claim.email}`, date: claim.emailAt });
+    if (claim.handedAt) events.push({ label: `${claim.method === "shipment" ? "Shipped" : "Picked up"} · ${claim.handler}`, date: claim.handedAt });
   }
-  if (item.handedAt) events.push({ label: `${item.method === "shipment" ? "Shipped" : "Picked up"} · ${item.handler}`, date: item.handedAt });
+  for (const event of data.flagEvents ?? []) {
+    events.push({ label: `Release flags · High-value ${event.highValue ? "on" : "off"} · Sensitive ${event.sensitive ? "on" : "off"} · ${event.staff}`, date: event.date });
+  }
+  for (const entry of data.resolutions ?? []) {
+    const claim = data.claims?.find(claim => claim.id === entry.claimId);
+    events.push({ label: `Verified dispute claim · ${entry.manager} · ${claim?.email ?? entry.claimId} · ${entry.reason}`, date: entry.date });
+  }
+  for (const invitation of data.invitations ?? []) {
+    events.push({ label: `Claim invitation · ${invitation.delivery} · ${invitation.email}`, date: invitation.issuedAt });
+  }
   events.sort((a, b) => a.date.getTime() - b.date.getTime());
-  return (
-    <section className="claim-timeline" aria-label="Item timeline">
-      <h3>Item timeline</h3>
-      <ol>
-        <li>{item.loggedAt ? `Item logged · ${claimDate(item.loggedAt)}` : `Item found · ${formatDate(item.foundAt)} at ${formatTime(item.foundAt)} (hotel time)`}</li>
-        {item.delivery && <li>Claim invitation · {item.submittedAt ? "Used" : item.delivery}</li>}
-        {events.map(({ label, date }) => <li key={`${date.getTime()}:${label}`}>{label} · {claimDate(date)}</li>)}
-      </ol>
-    </section>
-  );
+  return <section className="claim-timeline" aria-label="Item timeline">
+    <h3>Item timeline</h3>
+    <ol>
+      <li>{item.loggedAt ? `Item logged · ${claimDate(item.loggedAt)}` : `Item found · ${formatDate(item.foundAt)} at ${formatTime(item.foundAt)} (hotel time)`}</li>
+      {events.map(({ label, date }, index) => <li key={index}>{label} · {claimDate(date)}</li>)}
+    </ol>
+  </section>;
 }
 
-export function ClaimReview({ itemId, item, reload }: { itemId: string; item: Item; reload: () => Promise<void> }) {
+export function ClaimReview({ itemId, item, claim, guest, manager, reload }: {
+  itemId: string; item: Item; claim: Claim; guest: string; manager: boolean; reload: () => Promise<void>;
+}) {
   const [step, setStep] = useState<Step>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -61,67 +78,95 @@ export function ClaimReview({ itemId, item, reload }: { itemId: string; item: It
   function confirm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    form.set("claim", claim.id);
     if (step === "approved" || step === "declined") {
       form.set("decision", step);
       void run(() => reviewClaim(itemId, form));
+    } else if (step === "question") {
+      void run(() => askClaimQuestion(itemId, form));
     } else if (step) {
       form.set("method", step);
       void run(() => recordClaimHandover(itemId, form));
     }
   }
 
-  const currentStep = !item.decision ? step : item.decision === "approved" && !item.method && (step === "pickup" || step === "shipment") ? step : undefined;
+  const secure = requiresSecureStorage(item.category);
+  const awaitingReply = claim.followups.some(question => !question.answer);
+  const closed = Boolean(item.handedAt || item.donatedAt);
+  const reviewable = !claim.decision && !closed;
+  const canApprove = reviewable && !awaitingReply && (!item.managerRequired || manager) && !item.disputed &&
+    (!item.verifiedClaim || item.verifiedClaim === claim.id);
+  const canHandover = !closed && item.releaseClaim === claim.id;
+  const needsManagerApproval = !closed && item.managerRequired && item.approvedClaim === claim.id && !canHandover;
+  const currentStep = reviewable || canHandover ? step : undefined;
   const select = (next: Step) => { setError(""); setStep(next); };
-  return (
-    <div className="claim-review">
-      <span className="claim-status">{item.decision === "approved" ? "Approved" : item.decision === "declined" ? "Declined" : "Awaiting review"}</span>
-      <p className="item-description">{item.description}</p>
-      {item.decision === "declined" && <p>{item.donatedAt ? "Item donated after the hold expired." : "Item remains in hotel custody."}</p>}
-      {item.decision === "approved" && (
-        <>
-          <p><strong>Pickup deadline</strong><br />{item.deadline && claimDate(item.deadline)}
-            {item.deadline && !item.method && <> · {deadlineStatus(item.deadline, item.asOf)}</>}</p>
-          <p><strong>{item.location}</strong><br /><span className="item-description">{item.instructions}</span></p>
-          <p>Approval email · {emailLabels[item.emailStatus ?? "unsent"]}</p>
-          {item.claimEmail && <p>Recipient · {item.claimEmail}</p>}
-          {item.emailStatus !== "accepted" && <Button type="button" variant="outline" disabled={busy} onClick={() => void run(() => sendClaimApprovalEmail(itemId))}>
-            {item.emailStatus === "unsent" ? "Send approval email" : "Retry approval email"}
-          </Button>}
-        </>
-      )}
-      {item.method && <p><strong>{item.method === "shipment" ? "Shipped" : "Picked up"}</strong><br />
-        {item.method === "shipment" ? `${item.carrier} · ${item.tracking}` : item.recipient}<br />
-        {item.handler}{item.handedAt && ` · ${claimDate(item.handedAt)}`}
-      </p>}
-      {!currentStep && !item.decision && <div className="review-buttons">
-        <Button type="button" onClick={() => select("approved")}>Approve claim</Button>
-        <Button type="button" variant="outline" onClick={() => select("declined")}>Decline claim</Button>
-      </div>}
-      {!currentStep && item.decision === "approved" && !item.method && <div className="review-buttons">
-        <Button type="button" onClick={() => select("pickup")}>Record pickup</Button>
-        <Button type="button" variant="outline" onClick={() => select("shipment")}>Record shipment</Button>
-      </div>}
-      {currentStep && <form onSubmit={confirm} className="review-confirm">
-        <p><strong>Confirm {itemId} · {item.guest}</strong></p>
-        {currentStep === "approved" && <>
-          <label className="field">Pickup location<input name="location" required maxLength={160} /></label>
-          <label className="field">Pickup instructions<textarea name="instructions" required maxLength={1500} rows={3} /></label>
-          <p className="field-hint">The deadline is 14 days from approval. These instructions are shared with the guest.</p>
-          <label><input type="checkbox" name="sendEmail" /> Send approval email now</label>
-          {item.claimEmail && <p className="field-hint">Email recipient · {item.claimEmail}</p>}
-        </>}
-        {currentStep === "declined" && <p>The item will remain in hotel custody.</p>}
-        {currentStep === "pickup" && <label className="field">Recipient name<input name="recipient" required maxLength={120} /></label>}
-        {currentStep === "shipment" && <>
-          <label className="field">Carrier<input name="carrier" required maxLength={120} /></label>
-          <label className="field">Tracking number<input name="tracking" required maxLength={120} /></label>
-        </>}
-        <div className="review-buttons">
-          <Button type="submit" disabled={busy}>{currentStep === "approved" ? "Confirm approval" : currentStep === "declined" ? "Confirm decline" : currentStep === "pickup" ? "Confirm collection" : "Confirm dispatch"}</Button>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => setStep(undefined)}>Cancel</Button>
-        </div>
-      </form>}
-      {error && <p className="field-error" role="alert">{error}</p>}
-    </div>
-  );
+  return <section className="claim-review">
+    <p><strong>{guest}</strong> · {claim.email}</p>
+    <small>Claim {claim.id} · {claimDate(claim.submittedAt)}</small>
+    <p><span className="claim-status">{claim.decision === "approved" ? "Approved" : claim.decision === "declined" ? "Declined" :
+      awaitingReply ? "Needs more detail" : "Awaiting review"}</span></p>
+    <p className="item-description">{claim.description}</p>
+    {claim.followups.map(followup => <div className="claim-followup" key={followup.id}>
+      <p className="item-description"><strong>Question</strong><br />{followup.question}</p>
+      <p className="item-description"><strong>Guest reply</strong><br /><span>{followup.answer ?? "Awaiting reply"}</span></p>
+    </div>)}
+    {claim.decision === "declined" && <p>{item.donatedAt ? "Item donated after the hold expired." : "This claim is closed."}</p>}
+    {claim.decision === "approved" && <>
+      {needsManagerApproval && <p>Manager approval is required for this item.</p>}
+      {needsManagerApproval && manager && <Button type="button" disabled={busy}
+        onClick={() => void run(() => approveSensitiveRelease(itemId, claim.id))}>Approve sensitive release</Button>}
+      <p><strong>Pickup deadline</strong><br />{claim.deadline && claimDate(claim.deadline)}
+        {claim.deadline && !closed && <> · {deadlineStatus(claim.deadline, item.asOf)}</>}</p>
+      <p><strong>{claim.location}</strong><br /><span className="item-description">{claim.instructions}</span></p>
+      <p>Approval email · {emailLabels[claim.emailStatus ?? "unsent"]}</p>
+      {canHandover && claim.emailStatus !== "accepted" && <Button type="button" variant="outline" disabled={busy} onClick={() => void run(() => sendClaimApprovalEmail(itemId, claim.id))}>
+        {claim.emailStatus === "unsent" ? "Send approval email" : "Retry approval email"}
+      </Button>}
+    </>}
+    {claim.method && <p><strong>{claim.method === "shipment" ? "Shipped" : "Picked up"}</strong><br />
+      {claim.method === "shipment" ? `${claim.carrier} · ${claim.tracking}` : claim.recipient}<br />
+      {claim.handler}{claim.handedAt && ` · ${claimDate(claim.handedAt)}`}
+      {claim.demonstratedUnlock && <><br />Guest demonstrated unlock at pickup</>}
+    </p>}
+    {!currentStep && reviewable && <div className="review-buttons">
+      {canApprove && <Button type="button" onClick={() => select("approved")}>Approve claim</Button>}
+      <Button type="button" variant="outline" onClick={() => select("declined")}>Decline claim</Button>
+      {!secure && !awaitingReply && <Button type="button" variant="outline" onClick={() => select("question")}>Needs more detail</Button>}
+    </div>}
+    {!closed && reviewable && item.managerRequired && !manager && <p>Manager approval is required for this item.</p>}
+    {!currentStep && canHandover && <div className="review-buttons">
+      <Button type="button" onClick={() => select("pickup")}>Record pickup</Button>
+      {!secure && <Button type="button" variant="outline" onClick={() => select("shipment")}>Record shipment</Button>}
+    </div>}
+    {currentStep && <form onSubmit={confirm} className="review-confirm">
+      <p><strong>Confirm {itemId} · {guest}</strong></p>
+      {currentStep === "question" && <>
+        <label className="field">Question for the guest<textarea name="question" required maxLength={1000} rows={3} /></label>
+        <p className="field-hint">The guest can answer from their private link. Issue a fresh link if the previous one expired.</p>
+      </>}
+      {currentStep === "approved" && <>
+        <label className="field">Pickup location<input name="location" required maxLength={160} /></label>
+        <label className="field">Pickup instructions<textarea name="instructions" required maxLength={1500} rows={3} /></label>
+        <p className="field-hint">The deadline is 14 days from approval. These instructions are shared with the guest.</p>
+        <label><input type="checkbox" name="sendEmail" /> Send approval email now</label>
+        <p className="field-hint">Email recipient · {claim.email}</p>
+      </>}
+      {currentStep === "declined" && <p>The item will remain in hotel custody.</p>}
+      {currentStep === "pickup" && <>
+        <label className="field">Recipient name<input name="recipient" required maxLength={120} /></label>
+        {isUnlockable(item.category) && <label><input type="checkbox" name="unlock" required /> Guest demonstrated unlock at pickup</label>}
+      </>}
+      {currentStep === "shipment" && <>
+        <label className="field">Carrier<input name="carrier" required maxLength={120} /></label>
+        <label className="field">Tracking number<input name="tracking" required maxLength={120} /></label>
+      </>}
+      <p className="field-hint">{privateDetailsHint}</p>
+      <div className="review-buttons">
+        <Button type="submit" disabled={busy}>{currentStep === "question" ? "Save question" : currentStep === "approved" ? "Confirm approval" :
+          currentStep === "declined" ? "Confirm decline" : currentStep === "pickup" ? "Confirm collection" : "Confirm dispatch"}</Button>
+        <Button type="button" variant="outline" onClick={() => setStep(undefined)}>Cancel</Button>
+      </div>
+    </form>}
+    {error && <p className="field-error" role="alert">{error}</p>}
+  </section>;
 }
