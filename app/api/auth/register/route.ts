@@ -82,16 +82,11 @@ export async function POST(request: Request) {
 
   // Sign the newly created user in via Better Auth so they receive a standard persistent session cookie.
   try {
-    const signInUrl = new URL("/api/auth/sign-in/email", request.url);
-    const signInRequest = new Request(signInUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        origin: new URL(request.url).origin,
-      },
-      body: JSON.stringify({ email, password, rememberMe: true }),
+    const authResponse = await staffAuth().api.signInEmail({
+      body: { email, password, rememberMe: true },
+      headers: request.headers,
+      asResponse: true,
     });
-    const authResponse = await staffAuth().handler(signInRequest);
     const headers = new Headers({ "Cache-Control": "no-store" });
     for (const cookie of authResponse.headers.getSetCookie()) {
       headers.append("Set-Cookie", cookie);

@@ -15,13 +15,13 @@ export default async function ManagerPage({ searchParams }: { searchParams: Prom
   const { list } = await searchParams;
   const buckets = Object.keys(dashboardBuckets) as DashboardBucket[];
   const active = buckets.find((bucket) => bucket === list) ?? "claims";
-  const data = await readDashboard().catch(() => null);
+  const data = await readDashboard(staff.workspaceId).catch(() => null);
   const rows = data?.rows.filter(({ bucket }) => bucket === active);
 
   return (
     <main className="shell page">
-      <Link className="back-link" href="/">← Found items</Link>
-      <div className="form-intro"><h1>Manager dashboard</h1><p>Review claims and track items still in hotel custody.</p></div>
+      <Link className="back-link" href="/dashboard">← Dashboard</Link>
+      <div className="form-intro"><h1>Manager custody queues</h1><p>Review claims, resolve disputes, approve sensitive releases, and manage donation holds.</p></div>
       {!data || !rows ? <p className="database-notice" role="alert">The dashboard could not load. Check that database setup has run, then refresh.</p> : <>
         <DashboardRefresh asOf={data.asOf} transition={data.nextTransition} />
         <nav className="dashboard-counts" aria-label="Item queues">
@@ -37,7 +37,7 @@ export default async function ManagerPage({ searchParams }: { searchParams: Prom
             <ul className="dashboard-list">
               {rows.map((row) => <li key={row.id}>
                 <div className="dashboard-item">
-                  <Link href={`/?item=${row.id}`} aria-label={`Open details for ${row.id}`}>{row.id}</Link>
+                  <Link href={`/items?item=${row.id}`} aria-label={`Open details for ${row.id}`}>{row.id}</Link>
                   <span>{row.location}</span><span className="shelf-text">{row.shelf}</span>
                   {row.deadline ? <span className={active === "pickup" && row.deadline <= data.asOf ? "error-text" : undefined}>
                     {hotelDate(row.deadline)}<br /><strong>{deadlineStatus(row.deadline, data.asOf)}</strong>

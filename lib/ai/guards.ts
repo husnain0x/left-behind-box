@@ -47,13 +47,13 @@ const NEUTRAL_CLARIFYING_QUESTIONS: Record<string, string> = {
   Laptop: "Can you share the laptop brand, approximate screen size, or any sticker, sleeve, or external mark?",
   Electronics: "Can you describe the brand, color, connector type, or any mark or attachment on the item?",
   Wallet: "Can you describe the wallet’s exterior color, material, or any visible mark or stitching (without mentioning contents)?",
-  Accessories: "Can you describe the brand, color, strap or material, and any distinctive feature or pouch?",
+  Accessories: "Can you describe the brand, color, material, and any distinctive feature or exterior detail?",
   Clothing: "Can you describe the color, size, brand, or any distinctive lining, pocket, or label?",
   Keys: "Can you describe the keychain, tag, or number of keys?",
   Documents: "Can you describe the folder, cover color, or exterior envelope without sharing document numbers?",
   Passport: "For security, passport ownership must be verified in person with a manager at the front desk.",
   "Bank card": "For security, bank card ownership must be verified in person with a manager at the front desk.",
-  "Personal care": "Can you describe the brand, container color, or pouch it was kept in?",
+  "Personal care": "Can you describe the brand, container color, or any distinctive exterior label?",
   Other: "Can you share any distinctive mark, brand, color, material, or accessory that helps identify your item?",
 };
 
@@ -69,7 +69,12 @@ const STOP_WORDS = new Set([
   "model", "material", "case", "cover", "sticker", "scratch", "pouch", "strap", "phone",
   "charger", "wallet", "watch", "jacket", "keys", "bag", "laptop", "electronics", "other",
   "accessories", "clothing", "small", "large", "plain", "dark", "light", "around", "inside",
-  "near", "side", "edge", "corner", "front", "back", "bottom", "top", "share", "remember",
+  "side", "edge", "corner", "front", "back", "bottom", "top", "share", "remember",
+  "exterior", "external", "visible", "stitching", "without", "mentioning", "contents",
+  "size", "lining", "pocket", "label", "keychain", "tag", "number", "folder", "envelope",
+  "container", "packaging", "connector", "type", "attachment", "approximate", "screen",
+  "sleeve", "helps", "identify", "accessory", "security", "ownership", "must", "verified",
+  "person", "manager", "desk", "document", "numbers", "passport", "bank", "card",
 ]);
 
 function extractWords(text: string): Set<string> {

@@ -4,6 +4,7 @@ import { forbidden } from "next/navigation";
 import { ArrowLeft, DoorOpen } from "lucide-react";
 
 import { GuestStayForm } from "@/components/guest-stay-form";
+import { StayDeleteButton } from "@/components/stay-delete-button";
 import { StayTimes } from "@/components/stay-times";
 import { databaseReadMessage, listGuestStays, listRooms } from "@/lib/database";
 import { canManageStays } from "@/lib/staff-roles";
@@ -12,8 +13,8 @@ import { requireStaff } from "@/lib/staff-session";
 export const metadata: Metadata = { title: "Guest stays" };
 export const dynamic = "force-dynamic";
 
-async function StayRegister() {
-  const result = await Promise.all([listRooms(), listGuestStays()]).catch(databaseReadMessage);
+async function StayRegister({ workspaceId }: { workspaceId: string }) {
+  const result = await Promise.all([listRooms(), listGuestStays(workspaceId)]).catch(databaseReadMessage);
   if (typeof result === "string") return <p className="database-notice" role="alert">{result}</p>;
   const [rooms, stays] = result;
   return (
@@ -35,6 +36,7 @@ async function StayRegister() {
                       <div className="guest-contact">
                         <strong>{stay.guest}</strong>
                         <p>{stay.email}</p>
+                        <StayDeleteButton stayId={stay.id} guestName={stay.guest} />
                       </div>
                       <StayTimes stay={stay} />
                     </li>
@@ -55,15 +57,15 @@ export default async function GuestStaysPage() {
   if (!canManageStays(staff.role)) forbidden();
   return (
     <main className="shell page">
-      <Link href="/" className="back-link">
+      <Link href="/dashboard" className="back-link">
         <ArrowLeft aria-hidden="true" size={17} />
-        Found items
+        Dashboard
       </Link>
       <div className="form-intro">
         <h1>Guest stays</h1>
-        <p>View stays by room and add guests for lost property matching.</p>
+        <p>View stays by room and manage guest contacts for lost property matching.</p>
       </div>
-      <StayRegister />
+      <StayRegister workspaceId={staff.workspaceId} />
     </main>
   );
 }
