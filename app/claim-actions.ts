@@ -9,7 +9,14 @@ import { hasPrivateIdentifiers, isUnlockable, mentionsWalletContents, privateDet
 
 async function authorized(itemId: string) {
   const staff = await getStaff();
-  return staff && canManageStays(staff.role) && typeof itemId === "string" && itemIdPattern.test(itemId) ? staff : null;
+  if (!staff || !canManageStays(staff.role) || typeof itemId !== "string" || !itemIdPattern.test(itemId)) {
+    return null;
+  }
+  const { rows: [row] } = await database().query<{ id: string }>(
+    "SELECT id FROM found_items WHERE id = $1 AND workspace_id = $2",
+    [itemId, staff.workspaceId],
+  );
+  return row ? staff : null;
 }
 
 export async function getClaimDetails(itemId: string) {
@@ -297,10 +304,11 @@ export async function confirmClaimStay(itemId: string, stayId: string) {
 }
 
 export async function inviteGuest(itemId: string, source: string, renewNonce?: string) {
-  if (!await authorized(itemId)) return { error: "Front desk or manager access is required." };
+  const staff = await authorized(itemId);
+  if (!staff) return { error: "Front desk or manager access is required." };
   if (typeof source !== "string" || !source || source.length > 100 ||
     (renewNonce !== undefined && (typeof renewNonce !== "string" || !uuidPattern.test(renewNonce)))) return { error: "Choose the intended guest first." };
-  try { return await sendInvitation(itemId, source, renewNonce); } catch {
+  try { return await sendInvitation(itemId, source, renewNonce, staff.workspaceId); } catch {
     return { error: "The invitation could not be confirmed. Try again." };
   }
 }

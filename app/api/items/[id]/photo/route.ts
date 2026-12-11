@@ -13,13 +13,14 @@ const privateHeaders = {
 };
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!await getStaff()) {
+  const staff = await getStaff();
+  if (!staff) {
     return new Response("Sign in to view this photo.", { status: 401, headers: privateHeaders });
   }
 
   const { id } = await params;
   try {
-    const pathname = /^LF-\d{4,19}$/.test(id) ? await findItemPhoto(id) : null;
+    const pathname = /^LF-\d{4,19}$/.test(id) ? await findItemPhoto(id, staff.workspaceId) : null;
     const photo = pathname ? await readItemPhoto(pathname) : null;
     if (!photo) return new Response("Photo not found.", { status: 404, headers: privateHeaders });
 

@@ -9,12 +9,12 @@ export const metadata = { title: "Staff QR label", robots: { index: false, follo
 export const dynamic = "force-dynamic";
 
 export default async function LabelPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireStaff();
+  const staff = await requireStaff();
   const { id } = await params;
   if (!itemIdPattern.test(id) ||
-      !(await database().query("SELECT 1 FROM found_items WHERE id=$1", [id])).rowCount) notFound();
+      !(await database().query("SELECT 1 FROM found_items WHERE id=$1 AND workspace_id=$2", [id, staff.workspaceId])).rowCount) notFound();
   return <main className="shell page label-page">
-    <Link className="back-link" href={`/?item=${id}`}>← Item details</Link>
+    <Link className="back-link" href={`/items?item=${id}`}>← Item details</Link>
     <section className="form-panel label-panel">
       <div className="printed-label">
         <p>Left-Behind Box</p>

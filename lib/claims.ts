@@ -30,11 +30,14 @@ export async function transaction<T>(run: (client: PoolClient) => Promise<T>) {
   }
 }
 
-export async function lockItem(client: PoolClient, itemId: string) {
-  const { rows: [item] } = await client.query<{ category: string; sensitive: boolean; high_value: boolean; donated_at: Date | null }>(
-    "SELECT category, sensitive, high_value, donated_at FROM found_items WHERE id=$1 FOR UPDATE", [itemId],
+export async function lockItem(client: PoolClient, itemId: string, workspaceId?: string) {
+  const { rows: [item] } = await client.query<{ category: string; sensitive: boolean; high_value: boolean; donated_at: Date | null; archived_at: Date | null }>(
+    workspaceId
+      ? "SELECT category, sensitive, high_value, donated_at, archived_at FROM found_items WHERE id=$1 AND workspace_id=$2 FOR UPDATE"
+      : "SELECT category, sensitive, high_value, donated_at, archived_at FROM found_items WHERE id=$1 FOR UPDATE",
+    workspaceId ? [itemId, workspaceId] : [itemId],
   );
-  if (!item || item.donated_at) return null;
+  if (!item || item.donated_at || item.archived_at) return null;
   const handedOver = await client.query("SELECT 1 FROM claim_handovers WHERE item_id=$1", [itemId]);
   return handedOver.rowCount ? null : item;
 }
@@ -49,7 +52,7 @@ interface Invitation {
   expired: boolean;
 }
 
-export async function sendInvitation(itemId: string, source: string, renewNonce?: string): Promise<{ accepted?: boolean; error?: string }> {
+export async function sendInvitation(itemId: string, source: string, renewNonce?: string, workspaceId?: string): Promise<{ accepted?: boolean; error?: string }> {
   const key = process.env.RESEND_API_KEY;
   const from = process.env.CLAIM_FROM_EMAIL;
   const secret = process.env.BETTER_AUTH_SECRET;
@@ -60,13 +63,15 @@ export async function sendInvitation(itemId: string, source: string, renewNonce?
   }
 
   const reserved = await transaction(async (client) => {
-    if (!await lockItem(client, itemId)) return { error: "This item is no longer in hotel custody." };
+    if (!await lockItem(client, itemId, workspaceId)) return { error: "This item is no longer in hotel custody." };
     const { rows: [contact] } = await client.query<{ email: string }>(`
       SELECT s.guest_email AS email FROM found_items i
-      JOIN guest_stays s ON s.room_id=i.room_id
+      JOIN guest_stays s ON s.room_id=i.room_id AND s.workspace_id=i.workspace_id
       WHERE i.id=$1 AND s.id=$2
       UNION ALL
-      SELECT guest_email FROM lost_reports WHERE matched_item_id=$1 AND 'report:' || id::text=$2
+      SELECT r.guest_email FROM lost_reports r
+      JOIN found_items i ON i.id=r.matched_item_id AND i.workspace_id=r.workspace_id
+      WHERE r.matched_item_id=$1 AND 'report:' || r.id::text=$2
     `, [itemId, source]);
     if (!contact) return { error: "Confirm a stay for this room or match the guest’s lost-item report first." };
     const restriction = testRecipientError([contact.email]);

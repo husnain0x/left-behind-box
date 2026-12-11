@@ -34,7 +34,15 @@ export interface GuestStay extends Stay {
 
 export type NewGuestStay = Omit<GuestStay, "id">;
 
-export interface NewFoundItem {
+export interface ItemMetadataFields {
+  brand?: string | null;
+  model?: string | null;
+  color?: string | null;
+  material?: string | null;
+  distinguishingFeatures?: string | null;
+}
+
+export interface NewFoundItem extends ItemMetadataFields {
   category: Category;
   description: string;
   foundAt: string;
@@ -52,6 +60,9 @@ export interface RegisterItem extends FoundItem {
   stay: Pick<Stay, "guest" | "checkIn" | "checkout"> | null;
   legacyId: string | null;
   hasPhoto: boolean;
+  highValue: boolean;
+  sensitive: boolean;
+  archivedAt: Date | null;
   foundInstant: Date;
   holdUntil: Date;
   custodyEndedAt: Date | null;

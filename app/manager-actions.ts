@@ -44,7 +44,7 @@ export async function decideCustody(itemId: string, form: FormData) {
   try {
     const result = await transaction(async (client) => {
       // Claim submission takes the same lock before checking custody.
-      await client.query("SELECT id FROM found_items WHERE id = $1 FOR UPDATE", [itemId]);
+      await client.query("SELECT id FROM found_items WHERE id = $1 AND workspace_id = $2 FOR UPDATE", [itemId, manager.workspaceId]);
       const eligibility = await client.query<{ bucket: string | null }>("SELECT bucket FROM item_custody WHERE id = $1", [itemId]);
       if (eligibility.rows[0]?.bucket !== "donation") return { error: "This item is no longer eligible for donation review." };
 
