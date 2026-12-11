@@ -43,6 +43,7 @@ async function runTests() {
   const emailA = `eval.a.${testRunTag}@example.com`;
   const emailB = `eval.b.${testRunTag}@example.com`;
   const password = "TestPassword123";
+  const syntheticRateIp = `198.51.100.${Math.floor(Math.random() * 200) + 10}`;
   let userIdA = null;
   let userIdB = null;
   const results = [];
@@ -188,6 +189,11 @@ async function runTests() {
       assert.equal(matchRes.status, 201);
       const matchData = await matchRes.json();
       assert.ok(matchData.run?.id);
+      if (process.env.AI_API_KEY) {
+        assert.equal(matchData.run.mode, "ai", "Configured Gemini API key must execute real AI inference (not fallback)");
+        assert.equal(matchData.run.retrievalMode, "embeddings+lexical", "Configured embedding model must execute real vector retrieval");
+        assert.equal(matchData.run.isAmbiguous, true, "Ambiguous black phone report must flag ambiguity");
+      }
       aiRunAId = matchData.run.id;
 
       const histRes = await fetch(`${BASE_URL}/api/ai/history`, { headers: { Cookie: cookieA } });
@@ -295,6 +301,59 @@ async function runTests() {
 
       const histAfter = await (await fetch(`${BASE_URL}/api/ai/history?reportId=${reportAId}`, { headers: { Cookie: cookieA } })).json();
       assert.ok(histAfter.runs.length >= 2, "Re-evaluation must preserve previous analysis run");
+      if (process.env.AI_API_KEY) {
+        const latest = histAfter.runs[0];
+        assert.equal(latest.mode, "ai", "Re-evaluation must use real AI inference");
+        assert.equal(latest.ambiguityResolved, true, "Distinguishing case reply must resolve ambiguity");
+        assert.equal(latest.analysisStatus, "match_suggested");
+      }
+    });
+
+    await record("TC-10", "Per-user AI daily quota (429) and sliding-window login rate limit (429) enforce limits", async () => {
+      // 1. Test per-user daily AI quota on isolated User B by lowering User B's daily limit to 1.
+      const dbClient = new pg.Client({ connectionString: process.env.DATABASE_URL, enableChannelBinding: true });
+      await dbClient.connect();
+      try {
+        await dbClient.query("UPDATE staff_users SET ai_daily_limit = 1 WHERE id = $1", [userIdB]);
+      } finally {
+        await dbClient.end();
+      }
+
+      const bReports = await (await fetch(`${BASE_URL}/api/reports`, { headers: { Cookie: cookieB } })).json();
+      const bReportId = bReports.reports[0]?.id;
+      assert.ok(bReportId, "Expected seeded report for User B");
+
+      const firstRun = await fetch(`${BASE_URL}/api/ai/match`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookieB },
+        body: JSON.stringify({ reportId: bReportId }),
+      });
+      assert.equal(firstRun.status, 201, "First AI call within quota must succeed");
+
+      const quotaBlocked = await fetch(`${BASE_URL}/api/ai/match`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookieB },
+        body: JSON.stringify({ reportId: bReportId, forceRefresh: true }),
+      });
+      assert.equal(quotaBlocked.status, 429, "AI call beyond daily user quota must return 429");
+      const quotaPayload = await quotaBlocked.json();
+      assert.equal(quotaPayload.usage?.remaining, 0);
+
+      // 2. Test sliding-window login rate limiting (20 attempts allowed, 21st blocked with 429) on a synthetic test IP.
+      let blockedStatus = 0;
+      for (let i = 0; i < 21; i += 1) {
+        const res = await fetch(`${BASE_URL}/api/auth/sign-in/email`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            origin: BASE_URL,
+            "x-forwarded-for": syntheticRateIp,
+          },
+          body: JSON.stringify({ email: `nonexistent.${testRunTag}@example.com`, password: "WrongPassword1" }),
+        });
+        if (i === 20) blockedStatus = res.status;
+      }
+      assert.equal(blockedStatus, 429, "21st login attempt from same IP within window must be rate limited (429)");
     });
 
     await record("TC-09", "Profile update, item delete, logout, and re-login persistence work", async () => {
@@ -351,6 +410,7 @@ async function runTests() {
           await client.query("DELETE FROM guest_stays WHERE workspace_id = $1", [ws]);
           await client.query("DELETE FROM staff_users WHERE id = $1", [uid]);
         }
+        await client.query("DELETE FROM rate_limit_events WHERE bucket_key = $1", [`login:${syntheticRateIp}`]);
       } finally {
         await client.end().catch(() => {});
       }

@@ -7,6 +7,7 @@ import {
   sanitizeUntrustedText,
   verifyClarifyingQuestionPrivacy,
 } from "../lib/ai/guards.ts";
+import { executeAiMatchingStages } from "../lib/ai/pipeline.ts";
 import {
   computeKeywordBaselineScore,
   retrieveTopCandidates,
@@ -59,12 +60,22 @@ test("privacy guardrail blocks leaked hotel details, item IDs, shelves, and PIN 
   );
   assert.equal(safeCheck.guardTriggered, false);
 
-  // Every built-in neutral fallback question (except secure storage categories) must pass with zero leaks.
-  for (const cat of ["Phone", "Laptop", "Electronics", "Wallet", "Accessories", "Clothing", "Keys", "Documents", "Personal care", "Other"]) {
+  // Every built-in neutral fallback question (including secure storage categories) must pass idempotently.
+  for (const cat of ["Phone", "Laptop", "Electronics", "Wallet", "Accessories", "Clothing", "Keys", "Documents", "Passport", "Bank card", "Personal care", "Other"]) {
     const q = neutralClarifyingQuestion(cat);
     const check = verifyClarifyingQuestionPrivacy(q, cat, "", candidates);
     assert.equal(check.guardTriggered, false, `Neutral question for ${cat} triggered privacy guard: ${q}`);
   }
+
+  // Non-neutral question for Passport must still trigger the privacy guard and be replaced with the safe policy notice.
+  const unsafePassport = verifyClarifyingQuestionPrivacy(
+    "What country issued your passport?",
+    "Passport",
+    "Room 101",
+    candidates,
+  );
+  assert.equal(unsafePassport.guardTriggered, true);
+  assert.equal(unsafePassport.safeQuestion, neutralClarifyingQuestion("Passport"));
 });
 
 test("deterministic business rules reject hallucinated IDs, enforce ambiguity and sensitive policies", () => {
@@ -235,5 +246,163 @@ test("Zod validators enforce password policy, private identifier blocking, and s
       shelf: "SAFE-A-2",
     }).success,
     true,
+  );
+});
+
+async function withMockedProviderEnv(envPatch, fetchImpl, fn) {
+  const prevEnv = {};
+  for (const key of Object.keys(envPatch)) {
+    prevEnv[key] = process.env[key];
+    if (envPatch[key] === undefined) delete process.env[key];
+    else process.env[key] = envPatch[key];
+  }
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = fetchImpl;
+  try {
+    return await fn();
+  } finally {
+    globalThis.fetch = originalFetch;
+    for (const key of Object.keys(envPatch)) {
+      if (prevEnv[key] === undefined) delete process.env[key];
+      else process.env[key] = prevEnv[key];
+    }
+  }
+}
+
+test("provider failure recovery: 429 quota, 500 upstream error, timeout, and malformed JSON cleanly fall back without faking AI", async () => {
+  const baseEnv = {
+    AI_PROVIDER: "gemini",
+    AI_API_KEY: "AIza-unit-test-placeholder",
+    AI_MODEL: "gemini-3.5-flash-lite",
+    AI_EMBEDDING_MODEL: "gemini-embedding-001",
+  };
+  const report = {
+    category: "Electronics",
+    lostOn: "2026-12-09",
+    location: "Near reception",
+    description: "A phone plug with blue tape near reception.",
+  };
+  const itemsWithVectors = EVAL_FOUND_ITEMS.map((item, idx) => ({
+    ...item,
+    embedding: idx === 0 ? [0.9, 0.1, 0.0] : [0.1, 0.9, 0.0],
+  }));
+
+  // 1. HTTP 429 rate-limit / quota exhaustion
+  await withMockedProviderEnv(
+    baseEnv,
+    async () => new Response(JSON.stringify({ error: { message: "quota exceeded" } }), { status: 429 }),
+    async () => {
+      const out = await executeAiMatchingStages({ report, allEligibleItems: itemsWithVectors, enableEmbeddings: false });
+      assert.equal(out.mode, "manual_fallback");
+      assert.equal(out.analysisStatus, "fallback_only");
+      assert.match(out.fallbackReason ?? "", /quota or rate limit/i);
+    },
+  );
+
+  // 2. HTTP 500 provider outage
+  await withMockedProviderEnv(
+    baseEnv,
+    async () => new Response("Internal Server Error", { status: 500 }),
+    async () => {
+      const out = await executeAiMatchingStages({ report, allEligibleItems: itemsWithVectors, enableEmbeddings: false });
+      assert.equal(out.mode, "manual_fallback");
+      assert.equal(out.analysisStatus, "fallback_only");
+      assert.match(out.fallbackReason ?? "", /temporarily unavailable/i);
+    },
+  );
+
+  // 3. Timeout error
+  await withMockedProviderEnv(
+    baseEnv,
+    async () => {
+      const err = new Error("Request timed out");
+      err.name = "TimeoutError";
+      throw err;
+    },
+    async () => {
+      const out = await executeAiMatchingStages({ report, allEligibleItems: itemsWithVectors, enableEmbeddings: false });
+      assert.equal(out.mode, "manual_fallback");
+      assert.equal(out.analysisStatus, "fallback_only");
+      assert.match(out.fallbackReason ?? "", /timed out/i);
+    },
+  );
+
+  // 4. Malformed JSON triggers bounded repair retry, then recovers cleanly to labeled manual_fallback
+  let schemaCalls = 0;
+  await withMockedProviderEnv(
+    baseEnv,
+    async () => {
+      schemaCalls += 1;
+      return new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: "{\"badField\": true}" }] } }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    },
+    async () => {
+      const out = await executeAiMatchingStages({ report, allEligibleItems: itemsWithVectors, enableEmbeddings: false });
+      assert.equal(schemaCalls, 2, "Expected 1 initial call + 1 bounded JSON repair retry");
+      assert.equal(out.mode, "manual_fallback");
+      assert.equal(out.analysisStatus, "fallback_only");
+      assert.match(out.fallbackReason ?? "", /invalid structure/i);
+    },
+  );
+
+  // 5. Valid Gemini embedding + JSON response reports mode=ai and retrievalMode=embeddings+lexical (no silent fallback)
+  await withMockedProviderEnv(
+    baseEnv,
+    async (url) => {
+      if (String(url).includes(":embedContent")) {
+        return new Response(JSON.stringify({ embedding: { values: [0.95, 0.05, 0.0] } }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      analysisStatus: "match_suggested",
+                      extractedAttributes: { itemType: "Charger", color: "Blue", languageDetected: "English" },
+                      candidates: [
+                        {
+                          itemId: "LF-0001",
+                          similarityScore: 92,
+                          confidenceLevel: "high",
+                          matchingAttributes: ["Phone plug matches USB-C charger", "Blue tape matches blue strip"],
+                          conflictingAttributes: [],
+                          missingInformation: ["Brand"],
+                          reason: "Strong semantic equivalence across charger, blue mark, and lobby/reception.",
+                          recommendedNextAction: "invite_to_claim",
+                        },
+                      ],
+                      isAmbiguous: false,
+                      ambiguityReason: null,
+                      clarifyingQuestion: null,
+                      recommendedOverallAction: "Review LF-0001 and invite guest to claim.",
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+          usageMetadata: { promptTokenCount: 200, candidatesTokenCount: 90, totalTokenCount: 290 },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    },
+    async () => {
+      const out = await executeAiMatchingStages({ report, allEligibleItems: itemsWithVectors, enableEmbeddings: true });
+      assert.equal(out.mode, "ai");
+      assert.equal(out.retrievalMode, "embeddings+lexical");
+      assert.equal(out.analysisStatus, "match_suggested");
+      assert.equal(out.verified.candidates[0]?.itemId, "LF-0001");
+      assert.equal(out.fallbackReason, null);
+    },
   );
 });

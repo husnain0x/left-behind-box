@@ -46,7 +46,7 @@ export class AiProviderError extends Error {
 
 const DEFAULT_MODELS: Record<AiProviderName, { chat: string; embedding: string | null; baseUrl: string }> = {
   gemini: {
-    chat: "gemini-2.5-flash",
+    chat: "gemini-3.5-flash-lite",
     embedding: "gemini-embedding-001",
     baseUrl: "https://generativelanguage.googleapis.com/v1beta",
   },
@@ -96,7 +96,7 @@ function detectProvider(): { provider: AiProviderName; apiKey: string } {
     return { provider: "anthropic", apiKey: process.env.ANTHROPIC_API_KEY!.trim() };
   }
   if (genericKey) {
-    if (genericKey.startsWith("AIza")) return { provider: "gemini", apiKey: genericKey };
+    if (genericKey.startsWith("AIza") || genericKey.startsWith("AQ.")) return { provider: "gemini", apiKey: genericKey };
     if (genericKey.startsWith("gsk_")) return { provider: "groq", apiKey: genericKey };
     if (genericKey.startsWith("sk-ant-")) return { provider: "anthropic", apiKey: genericKey };
     return { provider: "openai", apiKey: genericKey };
@@ -198,9 +198,9 @@ export async function askProviderForJson(
     throw new AiProviderError("No AI provider API key is configured.", "NOT_CONFIGURED", false);
   }
 
-  const maxTokens = Math.min(options.maxTokens ?? 1400, 2000);
+  const maxTokens = Math.min(options.maxTokens ?? 2048, 4096);
   const temperature = options.temperature ?? 0.1;
-  const timeoutMs = options.timeoutMs ?? 22_000;
+  const timeoutMs = options.timeoutMs ?? 25_000;
 
   if (config.provider === "gemini") {
     const endpoint = `${config.baseUrl}/models/${encodeURIComponent(config.model)}:generateContent`;
@@ -367,10 +367,11 @@ export async function generateTextEmbedding(text: string): Promise<AiEmbeddingRe
           body: JSON.stringify({
             model: `models/${config.embeddingModel}`,
             content: { parts: [{ text: cleaned }] },
+            outputDimensionality: 768,
           }),
         },
         10_000,
-        0,
+        1,
       );
       const payload = (await response.json()) as { embedding?: { values?: number[] } };
       const values = payload.embedding?.values;

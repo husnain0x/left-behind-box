@@ -111,7 +111,8 @@ export function verifyClarifyingQuestionPrivacy(
   const trimmed = question.trim();
 
   if (requiresSecureStorage(category)) {
-    return { safeQuestion: neutralClarifyingQuestion(category), guardTriggered: true };
+    const safe = neutralClarifyingQuestion(category);
+    return { safeQuestion: safe, guardTriggered: trimmed !== safe };
   }
 
   if (hasPrivateIdentifiers(trimmed) || FORBIDDEN_QUESTION_PATTERNS.some((p) => p.test(trimmed))) {

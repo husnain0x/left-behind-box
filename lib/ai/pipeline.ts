@@ -253,7 +253,8 @@ export async function executeAiMatchingStages(params: {
     queryEmbedding,
     12,
   );
-  const retrievalMode = queryEmbedding ? "embeddings+lexical" : "semantic-lexical";
+  const hasAnyItemEmbedding = retrievedCandidates.some((c) => c.embeddingSimilarity !== null);
+  const retrievalMode = queryEmbedding && hasAnyItemEmbedding ? "embeddings+lexical" : "semantic-lexical";
 
   // Short-circuit if the hotel register currently has zero eligible found items.
   if (retrievedCandidates.length === 0) {
@@ -323,9 +324,9 @@ export async function executeAiMatchingStages(params: {
 
   try {
     let callResult = await askProviderForJson(MATCHING_SYSTEM_PROMPT, userPayload, {
-      maxTokens: 1400,
+      maxTokens: 2048,
       temperature: 0.1,
-      timeoutMs: 22_000,
+      timeoutMs: 25_000,
     });
 
     let validated = aiMatchModelOutputSchema.safeParse(callResult.parsed);
@@ -336,9 +337,9 @@ export async function executeAiMatchingStages(params: {
         .map((i) => `${i.path.join(".")}: ${i.message}`)
         .join("; ")}`;
       callResult = await askProviderForJson(MATCHING_SYSTEM_PROMPT, repairMessage, {
-        maxTokens: 1400,
+        maxTokens: 2048,
         temperature: 0.0,
-        timeoutMs: 20_000,
+        timeoutMs: 25_000,
       });
       validated = aiMatchModelOutputSchema.safeParse(callResult.parsed);
     }
