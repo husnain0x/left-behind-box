@@ -32,7 +32,15 @@
 2. **Route-level `loading.tsx` returning HTTP `200` before `redirect("/login")` (caught by `TC-02`):** Removed route-level `loading.tsx` files on protected pages so `requireStaff()` issues a clean HTTP `307` redirect before flushing any body bytes.
 3. **Registration auto-sign-in cookie header (caught by `TC-03`):** Switched `POST /api/auth/register` from manual synthetic `Request` dispatch to `staffAuth().api.signInEmail({ ..., asResponse: true })`, cleanly setting the persistent Better Auth session cookie on registration.
 
-## 4. Security Checklist Verification
+## 4. Live Production Browser & Lighthouse Verification (`https://left-behind-box.vercel.app`)
+
+| Check | Tool / Browser | Result |
+|---|---|---|
+| Live HTTP End-to-End Suite (`LIVE-01` – `LIVE-07`) | Node `fetch` against live Vercel URL + production Neon DB | **Pass (7/7)** — public pages 200, protected redirects 307 / 401, registration + duplicate 409, dashboard seeded metrics, CRUD + cross-tenant 404 + `/manager` 403, AI pipeline + privacy guard + clarification re-eval, profile + logout/login persistence |
+| Interactive Desktop & 360px Mobile E2E | Headless Google Chrome (`1280×840` & `360×780`) | **Pass** — Landing, Register, Dashboard, Items search/modal/edit, Reports AI match, AI History, `/manager` 403, Profile update, Logout/Login all verified with **0px horizontal overflow** and **0 page errors**. Caught missing favicon (`404`), fixed by adding `app/icon.svg`. |
+| Lighthouse Production Audit (`/`) | Google Lighthouse CLI against `https://left-behind-box.vercel.app` | **Performance: 99 / 100**, **Accessibility: 100 / 100**, **Best Practices: 96 / 100** (exceeds instructor's 80+ target) |
+
+## 5. Security Checklist Verification
 
 - [x] Secrets stored only in `.env.local` / Vercel Environment Variables; `.env.example` committed with placeholders only; `.gitignore` ignores `.env*` except `!.env.example`.
 - [x] Passwords hashed via Better Auth scrypt (`staff_accounts`).

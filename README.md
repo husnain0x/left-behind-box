@@ -3,7 +3,19 @@
 **AI-assisted hotel lost-and-found management system** that helps front-desk and housekeeping teams match guests’ everyday lost-item descriptions with stored found-property records using grounded Level 3 semantic AI, privacy-safe ambiguity clarification, and human-verified handover.
 
 - **Repository:** https://github.com/husnain0x/left-behind-box
-- **Live Production URL:** *(Updated upon final production verification below)*
+- **Live Production URL:** https://left-behind-box.vercel.app
+
+---
+
+## Screenshots (Live Production)
+
+| Landing Page (Desktop) | Operations Dashboard |
+|---|---|
+| ![Landing Page](docs/screenshots/landing-desktop.png) | ![Operations Dashboard](docs/screenshots/dashboard-desktop.png) |
+
+| Lost Item Reports & AI Matching | Landing Page (360px Mobile) |
+|---|---|
+| ![Reports and AI Matching](docs/screenshots/reports-ai-desktop.png) | ![Mobile 360px](docs/screenshots/landing-mobile.png) |
 
 ---
 
