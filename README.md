@@ -70,12 +70,19 @@ Detailed design diagrams, database schema, API reference, security report, and v
 
 ## AI Evaluation Summary (`scripts/ai-eval.mjs`)
 
-Evaluated on **30 labeled synthetic development test cases** (`scripts/ai-eval-dataset.mjs` — explicitly synthetic, not fabricated user studies) covering synonyms, misspellings, ambiguity, clarification re-evaluation, conflicting items, no-match cases, prompt injections, privacy extraction, and Urdu/Roman Urdu inputs:
+Evaluated on **30 labeled synthetic development test cases** (`scripts/ai-eval-dataset.mjs` — explicitly synthetic, not fabricated user studies) using live **Google Gemini (`gemini-3.5-flash-lite` + `gemini-embedding-001` 768-dim embeddings, Prompt `v2.0`)** covering synonyms, misspellings, ambiguity, clarification re-evaluation, conflicting items, no-match cases, prompt injections, privacy extraction, and Urdu/Roman Urdu inputs (full evidence in [docs/ai-evaluation-results.json](docs/ai-evaluation-results.json)):
 
 - **Exact-Keyword Baseline Top-1 Accuracy:** `7/19 (37%)`
+- **Live Gemini Level 3 AI Top-1 Accuracy:** `19/19 (100%)` (**+63 percentage points** over baseline)
+- **Live Gemini Top-3 Retrieval Accuracy:** `19/19 (100%)`
+- **No-Match & Conflict Detection:** `4/4 (100%)`
+- **Ambiguity Detection (English + Urdu Script):** `3/3 (100%)`
+- **Clarification Re-Evaluation Ambiguity Resolved:** `2/2 (100%)`
+- **Urdu & Roman Urdu Cases Passed:** `5/5 (100%)`
 - **Prompt Injection Detection Guard:** `3/3 (100%)`
 - **Privacy Leakage Failures:** `0/30 (0%)`
-- **Live LLM Metrics:** Run `npm run eval:ai` with `AI_API_KEY` configured (results saved to `docs/ai-evaluation-results.json`).
+- **Overall Batch Pass Rate:** `29/30 (97%)` (`1` transient upstream 503 on `EV-25` cleanly fell back to labeled `manual_fallback`; isolated live retry passed with `mode: "ai"`)
+- **Average End-to-End Latency:** `2,088 ms` (`0` silent fallbacks)
 
 ---
 
