@@ -106,7 +106,7 @@ export function LogItemForm({ rooms, stays }: { rooms: Room[]; stays: Stay[] }) 
     try {
       const result = await logFoundItem(data);
       if (result.id) {
-        router.push(`/?saved=${result.id}`);
+        router.push(`/items?saved=${result.id}`);
         return;
       }
       if (result.photoError) {
@@ -159,11 +159,43 @@ export function LogItemForm({ rooms, stays }: { rooms: Room[]; stays: Stay[] }) 
               <label htmlFor="description">{selectedCategory === "Wallet" ? "Exterior description only" : "Description"}</label>
               <textarea
                 id="description" name="description" rows={4} required maxLength={1000}
-                placeholder={selectedCategory === "Wallet" ? "e.g. Brown leather with a scuffed corner" : "e.g. White USB-C charger with a coiled cable"}
+                placeholder={selectedCategory === "Wallet" ? "e.g. Brown leather with a scuffed corner" : "e.g. White USB-C charger with a blue strip"}
                 {...fieldState("description")}
               />
               <FieldError name="description" message={errors.description} />
             </div>}
+            {!secure && (
+              <details className="optional-attrs">
+                <summary>Optional matching attributes (improves AI accuracy)</summary>
+                <div className="optional-attrs-grid">
+                  <div className="field">
+                    <label htmlFor="brand">Brand</label>
+                    <input id="brand" name="brand" maxLength={80} placeholder="e.g. Anker, Apple, Seiko" />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="model">Model</label>
+                    <input id="model" name="model" maxLength={80} placeholder="e.g. USB-C 30W, iPhone 15" />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="color">Color</label>
+                    <input id="color" name="color" maxLength={60} placeholder="e.g. White, Matte black" />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="material">Material</label>
+                    <input id="material" name="material" maxLength={60} placeholder="e.g. Leather, Silicone, Metal" />
+                  </div>
+                </div>
+                <div className="field">
+                  <label htmlFor="distinguishingFeatures">Distinguishing mark or feature</label>
+                  <input
+                    id="distinguishingFeatures"
+                    name="distinguishingFeatures"
+                    maxLength={400}
+                    placeholder="e.g. Blue strip near plug, star sticker on case"
+                  />
+                </div>
+              </details>
+            )}
             <p className="field-hint">{privateDetailsHint}</p>
             <fieldset className="stay-fieldset">
               <legend>Release flags</legend>
@@ -265,7 +297,7 @@ export function LogItemForm({ rooms, stays }: { rooms: Room[]; stays: Stay[] }) 
       {saveError && <p className="save-error" role="alert">{saveError}</p>}
       {photoSaveError && <p className="database-notice photo-save-error" role="alert">{photoSaveError}</p>}
       <div className="form-actions">
-        <Button asChild variant="outline"><Link href="/">Cancel</Link></Button>
+        <Button asChild variant="outline"><Link href="/items">Cancel</Link></Button>
         {photoSaveError && photo && (
           <Button type="button" variant="outline" disabled={isSaving} onClick={(event) => {
             if (event.currentTarget.form) void save(event.currentTarget.form, true);

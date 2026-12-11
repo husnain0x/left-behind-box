@@ -14,18 +14,25 @@ function createAuth(secret: string) {
     database: database(),
     emailAndPassword: {
       enabled: true,
+      // Public self-registration is routed through POST /api/auth/register which
+      // enforces isolated sandbox workspace creation and never permits staff role elevation.
       disableSignUp: true,
       minPasswordLength: 8,
       maxPasswordLength: 128,
     },
     user: {
       modelName: "staff_users",
-      additionalFields: { role: { type: [...staffRoles], required: true, input: false } },
+      additionalFields: {
+        role: { type: [...staffRoles], required: true, input: false },
+        workspace_id: { type: "string", required: false, input: false },
+        preferred_language: { type: "string", required: false, input: false },
+        ai_daily_limit: { type: "number", required: false, input: false },
+      },
     },
     session: {
       modelName: "staff_sessions",
-      expiresIn: 8 * 60 * 60,
-      disableSessionRefresh: true,
+      expiresIn: 24 * 60 * 60,
+      updateAge: 60 * 60,
     },
     account: { modelName: "staff_accounts" },
     verification: { modelName: "staff_verifications" },

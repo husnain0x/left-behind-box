@@ -1,39 +1,141 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
+import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { database } from "@/lib/database";
 import { transaction, itemIdPattern, uuidPattern } from "@/lib/claims";
 import { getStaff } from "@/lib/staff-session";
-import { canManageStays } from "@/lib/staff-roles";
-import { categories, isHotelDateTime, type Category } from "@/lib/register";
-import { hasPrivateIdentifiers, mentionsWalletContents, privateDetailsHint, requiresSecureStorage } from "@/lib/item-safety";
+import { canArchiveOrDeleteItems, canManageStays } from "@/lib/staff-roles";
+import { requiresSecureStorage } from "@/lib/item-safety";
+import { checkRateLimit, clientIpFromHeaders } from "@/lib/rate-limit";
+import { firstZodError, lostReportInputSchema } from "@/lib/validators";
+import { generateTrackingToken } from "@/lib/workspace-seed";
 
 export async function submitLostReport(form: FormData) {
   if (!(form instanceof FormData)) return { error: "Enter your contact and lost item details." };
+
+  const ip = clientIpFromHeaders(await headers());
+  const limit = await checkRateLimit(`public-report:${ip}`, 15, 3600);
+  if (!limit.allowed) {
+    return { error: "Too many reports submitted from this connection. Please wait a while and try again." };
+  }
+
   const get = (name: string) => String(form.get(name) ?? "").trim();
   const id = get("submission");
-  const name = get("name");
-  const email = get("email").toLowerCase();
-  const category = get("category") as Category;
-  const lostOn = get("lostOn");
-  const location = get("location");
-  const description = requiresSecureStorage(category) ? "" : get("description");
-  if (!uuidPattern.test(id) || !name || name.length > 120 || email.length > 254 ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !categories.includes(category) ||
-      !isHotelDateTime(lostOn + "T00:00") || !location || location.length > 120 ||
-      (!requiresSecureStorage(category) && !description) || description.length > 1000) {
-    return { error: "Check the contact details, category, date, and location before submitting." };
+  if (!uuidPattern.test(id)) {
+    return { error: "The submission reference wasn’t recognized. Refresh the page and try again." };
   }
-  if ([name, location, description].some(hasPrivateIdentifiers)) return { error: privateDetailsHint };
-  if (category === "Wallet" && mentionsWalletContents(description)) return { error: "Describe the wallet’s exterior only." };
+
+  const category = get("category");
+  const secure = requiresSecureStorage(category);
+  const parsed = lostReportInputSchema.safeParse({
+    name: get("name"),
+    email: get("email"),
+    category,
+    lostOn: get("lostOn"),
+    location: get("location"),
+    description: secure ? "" : get("description"),
+    brand: secure ? null : get("brand"),
+    model: secure ? null : get("model"),
+    color: secure ? null : get("color"),
+    material: secure ? null : get("material"),
+    distinguishingFeatures: secure ? null : get("distinguishingFeatures"),
+  });
+
+  if (!parsed.success) {
+    return { error: firstZodError(parsed.error) };
+  }
+
+  const tracking = generateTrackingToken();
   try {
     await database().query(
-      "INSERT INTO lost_reports (id, guest_name, guest_email, category, lost_on, location, description) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO NOTHING",
-      [id, name, email, category, lostOn, location, description],
+      `INSERT INTO lost_reports (
+         id, workspace_id, guest_name, guest_email, category, lost_on, location,
+         description, brand, model, color, material, distinguishing_features, tracking_token_hash
+       )
+       VALUES ($1,'hotel-main',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+       ON CONFLICT (id) DO NOTHING`,
+      [
+        id,
+        parsed.data.name,
+        parsed.data.email,
+        parsed.data.category,
+        parsed.data.lostOn,
+        parsed.data.location,
+        parsed.data.description,
+        parsed.data.brand ?? null,
+        parsed.data.model ?? null,
+        parsed.data.color ?? null,
+        parsed.data.material ?? null,
+        parsed.data.distinguishingFeatures ?? null,
+        tracking.hash,
+      ],
     );
-    return { saved: true };
+    revalidatePath("/reports");
+    revalidatePath("/dashboard");
+    // Return only the privacy-safe tracking token; NEVER reveal whether any found item matches.
+    return { saved: true, trackingToken: tracking.token };
   } catch {
     return { error: "The report couldn’t be saved. Your entries are still here. Please try again." };
+  }
+}
+
+export async function createStaffLostReport(form: FormData) {
+  const staff = await getStaff();
+  if (!staff || !canManageStays(staff.role)) return { error: "Front desk, manager, or workspace access is required." };
+  if (!(form instanceof FormData)) return { error: "Enter the guest and lost item details." };
+
+  const get = (name: string) => String(form.get(name) ?? "").trim();
+  const category = get("category");
+  const secure = requiresSecureStorage(category);
+  const parsed = lostReportInputSchema.safeParse({
+    name: get("name"),
+    email: get("email"),
+    category,
+    lostOn: get("lostOn"),
+    location: get("location"),
+    description: secure ? "" : get("description"),
+    brand: secure ? null : get("brand"),
+    model: secure ? null : get("model"),
+    color: secure ? null : get("color"),
+    material: secure ? null : get("material"),
+    distinguishingFeatures: secure ? null : get("distinguishingFeatures"),
+  });
+
+  if (!parsed.success) return { error: firstZodError(parsed.error) };
+
+  const id = randomUUID();
+  const tracking = generateTrackingToken();
+  try {
+    await database().query(
+      `INSERT INTO lost_reports (
+         id, workspace_id, guest_name, guest_email, category, lost_on, location,
+         description, brand, model, color, material, distinguishing_features, tracking_token_hash
+       )
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+      [
+        id,
+        staff.workspaceId,
+        parsed.data.name,
+        parsed.data.email,
+        parsed.data.category,
+        parsed.data.lostOn,
+        parsed.data.location,
+        parsed.data.description,
+        parsed.data.brand ?? null,
+        parsed.data.model ?? null,
+        parsed.data.color ?? null,
+        parsed.data.material ?? null,
+        parsed.data.distinguishingFeatures ?? null,
+        tracking.hash,
+      ],
+    );
+    revalidatePath("/reports");
+    revalidatePath("/dashboard");
+    return { saved: true, reportId: id, trackingToken: tracking.token };
+  } catch {
+    return { error: "The report couldn’t be saved. Try again." };
   }
 }
 
@@ -43,24 +145,78 @@ export async function matchLostReport(form: FormData) {
   if (!(form instanceof FormData)) return { error: "Choose a report and found item." };
   const reportId = form.get("report");
   const itemId = form.get("item");
+  const candidateId = form.get("candidateId");
   if (typeof reportId !== "string" || !uuidPattern.test(reportId) || typeof itemId !== "string" || !itemIdPattern.test(itemId)) {
     return { error: "Choose a found item to match." };
   }
   try {
     const result = await transaction(async (client) => {
-      const item = await client.query("SELECT id FROM found_items WHERE id=$1 AND donated_at IS NULL FOR UPDATE", [itemId]);
+      const item = await client.query(
+        "SELECT id FROM found_items WHERE id=$1 AND workspace_id=$2 AND donated_at IS NULL AND archived_at IS NULL FOR UPDATE",
+        [itemId, staff.workspaceId],
+      );
       if (!item.rowCount || (await client.query("SELECT 1 FROM claim_handovers WHERE item_id=$1", [itemId])).rowCount) {
         return { error: "That item is no longer in hotel custody." };
       }
       const saved = await client.query(
-        "UPDATE lost_reports SET matched_item_id=$1, matched_by=$2, matched_at=clock_timestamp() WHERE id=$3 AND matched_item_id IS NULL",
-        [itemId, staff.id, reportId],
+        "UPDATE lost_reports SET matched_item_id=$1, matched_by=$2, matched_at=clock_timestamp(), updated_at=clock_timestamp() WHERE id=$3 AND workspace_id=$4 AND matched_item_id IS NULL AND archived_at IS NULL",
+        [itemId, staff.id, reportId, staff.workspaceId],
       );
-      return saved.rowCount ? { saved: true } : { error: "This report has already been matched. Refresh for the current match." };
+      if (!saved.rowCount) {
+        return { error: "This report has already been matched or is unavailable. Refresh for the current status." };
+      }
+      if (typeof candidateId === "string" && uuidPattern.test(candidateId)) {
+        await client.query(
+          `UPDATE ai_match_candidates
+           SET staff_decision='confirmed', decided_by=$2, decided_by_name=$3, decided_at=clock_timestamp()
+           WHERE id=$1 AND workspace_id=$4`,
+          [candidateId, staff.id, staff.name, staff.workspaceId],
+        );
+      }
+      return { saved: true };
     });
     revalidatePath("/reports");
+    revalidatePath("/dashboard");
+    revalidatePath("/ai-history");
     return result;
   } catch {
     return { error: "The match couldn’t be saved. Refresh before trying again." };
+  }
+}
+
+export async function archiveOrDeleteReport(reportId: string) {
+  const staff = await getStaff();
+  if (!staff || !canArchiveOrDeleteItems(staff.role)) {
+    return { error: "Manager or workspace owner access is required to remove reports." };
+  }
+  if (!uuidPattern.test(reportId)) return { error: "Invalid report ID." };
+
+  try {
+    const db = database();
+    const { rows: [row] } = await db.query<{ matched_item_id: string | null; has_ai: boolean }>(
+      `SELECT r.matched_item_id,
+              EXISTS (SELECT 1 FROM ai_match_runs m WHERE m.report_id = r.id) AS has_ai
+       FROM lost_reports r
+       WHERE r.id = $1 AND r.workspace_id = $2`,
+      [reportId, staff.workspaceId],
+    );
+    if (!row) return { error: "Report not found." };
+
+    if (row.matched_item_id || row.has_ai) {
+      await db.query(
+        "UPDATE lost_reports SET archived_at = clock_timestamp(), updated_at = clock_timestamp() WHERE id = $1 AND workspace_id = $2",
+        [reportId, staff.workspaceId],
+      );
+      revalidatePath("/reports");
+      revalidatePath("/dashboard");
+      return { action: "archived" as const };
+    }
+
+    await db.query("DELETE FROM lost_reports WHERE id = $1 AND workspace_id = $2", [reportId, staff.workspaceId]);
+    revalidatePath("/reports");
+    revalidatePath("/dashboard");
+    return { action: "deleted" as const };
+  } catch {
+    return { error: "The report couldn’t be removed. Try again." };
   }
 }

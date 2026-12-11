@@ -2,13 +2,17 @@ import "server-only";
 import { database } from "@/lib/database";
 import type { DashboardBucket } from "@/lib/custody";
 
-export async function readDashboard() {
+export async function readDashboard(workspaceId = "hotel-main") {
   const [items, settings] = await Promise.all([
     database().query<{
       id: string; location: string; shelf: string; bucket: DashboardBucket;
       deadline: Date | null; description: string; reason: string | null; asOf: Date; nextTransition: Date | null;
     }>(`
-      WITH custody AS MATERIALIZED (SELECT * FROM item_custody)
+      WITH custody AS MATERIALIZED (
+        SELECT c.* FROM item_custody c
+        JOIN found_items fi ON fi.id = c.id
+        WHERE fi.workspace_id = $1 AND fi.archived_at IS NULL
+      )
       SELECT i.id, COALESCE(rooms.label, 'Lobby') AS location, i.shelf, i.description, queue.bucket, queue.reason,
         CASE queue.bucket WHEN 'pickup' THEN c.pickup_deadline WHEN 'expiring' THEN c.hold_until WHEN 'donation' THEN c.hold_until END AS deadline,
         statement_timestamp() AS "asOf", (SELECT min(next_transition) FROM custody) AS "nextTransition"
@@ -25,7 +29,7 @@ export async function readDashboard() {
           WHERE s.sensitive_pending AND c.bucket IS NOT NULL
       ) queue
       ORDER BY deadline NULLS LAST, i.item_number
-    `),
+    `, [workspaceId]),
     database().query<{ hold_days: number }>("SELECT hold_days FROM hotel_hold_settings WHERE singleton"),
   ]);
   return {

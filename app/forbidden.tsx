@@ -8,8 +8,8 @@ export default function Forbidden() {
       <div className="access-denied form-panel">
         <span className="section-icon"><ShieldAlert aria-hidden="true" size={19} /></span>
         <h1>Access denied</h1>
-        <p>Your staff role doesn’t have access to this page.</p>
-        <Button asChild variant="outline"><Link href="/">Back to found items</Link></Button>
+        <p>Your account role doesn’t have access to this page.</p>
+        <Button asChild variant="outline"><Link href="/dashboard">Back to dashboard</Link></Button>
       </div>
     </main>
   );

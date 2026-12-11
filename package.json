@@ -5,12 +5,17 @@
   "scripts": {
     "db:setup": "node scripts/setup-db.mjs",
     "demo:holds": "node scripts/demo-holds.mjs",
+    "demo:seed": "node scripts/seed-demo.mjs",
     "staff:setup": "node scripts/setup-staff.mjs",
     "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
     "start": "next start --hostname 127.0.0.1",
     "lint": "eslint .",
-    "test:email": "node --conditions=react-server --test scripts/resend-guard.test.mjs"
+    "test:email": "node --conditions=react-server --test scripts/resend-guard.test.mjs",
+    "test:ai": "node --conditions=react-server --import ./scripts/node-alias-loader.mjs --test scripts/ai-pipeline.test.mjs",
+    "test:all": "node --conditions=react-server --import ./scripts/node-alias-loader.mjs --test scripts/resend-guard.test.mjs scripts/ai-pipeline.test.mjs",
+    "test:integration": "node scripts/integration-api.test.mjs",
+    "eval:ai": "node --conditions=react-server --import ./scripts/node-alias-loader.mjs scripts/ai-eval.mjs"
   },
   "engines": {
     "node": ">=20.9.0"
@@ -34,7 +39,8 @@
     "react-dom": "19.3.1",
     "server-only": "^0.0.1",
     "sharp": "^0.35.6",
-    "tailwind-merge": "3.7.3"
+    "tailwind-merge": "3.7.3",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.5",

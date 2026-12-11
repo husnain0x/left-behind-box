@@ -1,0 +1,43 @@
+# Left-Behind Box — Functional, API & Security Test Report
+
+## 1. Automated Verification Summary
+
+| Suite / Command | Scope | Status |
+|---|---|---|
+| `npx tsc --noEmit` | Full strict TypeScript type checking across App Router, API routes, AI pipeline, and UI | Pass (0 errors) |
+| `npm run lint` | ESLint 9 + `eslint-config-next` (Core Web Vitals + React 19 + TypeScript) | Pass (0 errors, 0 warnings) |
+| `npm audit --omit=dev` | Production dependency vulnerability audit | Pass (0 vulnerabilities) |
+| `npm run test:email` | Resend fail-closed allowlist guard (7 subtests) | Pass (7/7) |
+| `npm run test:ai` | Prompt-injection guard, privacy-leakage validator, deterministic rules, multilingual retrieval, Zod validators (6 test suites) | Pass (6/6) |
+| `npm run build` | Next.js 16.5.1 (Turbopack) optimized production build | Pass |
+| `npm run test:integration` | End-to-end HTTP integration & cross-tenant security suite against live Next.js server + Neon PostgreSQL (`TC-01` – `TC-09`) | Executed (see table below) |
+
+## 2. Functional & API Security Test Cases (`scripts/integration-api.test.mjs`)
+
+| ID | Test Case | Steps | Expected Result | Actual Result | Status |
+|---|---|---|---|---|---|
+| TC-01 | Public pages & health | `GET /`, `/report`, `/report/status`, `/privacy`, `/login`, `/register`, `/api/health` | All return `200`; health reports DB connected | All returned `200`; `ok: true` | Pass |
+| TC-02 | Unauthenticated access blocked | `GET /dashboard`, `/items`, `/reports`, `/ai-history`, `/stays`, `/manager`, `/profile` and protected `/api/*` | Pages return `307` -> `/login`; APIs return `401` | Exact `307` redirects and `401` responses | Pass |
+| TC-03 | Account registration & duplicate check | `POST /api/auth/register` with invalid input, valid User A, duplicate email, valid User B | Invalid -> `400`; User A -> `201` + session cookie + `role: sandbox`; duplicate -> `409`; User B -> `201` | As expected (after fixing Better Auth `signInEmail` response cookie propagation) | Pass |
+| TC-04 | Dashboard real DB metrics | `GET /api/dashboard` as User A | Returns seeded counts (`>=7` found items, `>=4` reports), `canViewManagerQueues: false` | As expected | Pass |
+| TC-05 | Found items full CRUD | `POST`, `GET`, `PATCH` `/api/items` as User A | Creates `LF-xxxx`, reads detail, updates shelf & metadata | As expected | Pass |
+| TC-06 | AI pipeline, history & feedback | `POST /api/ai/match`, `GET /api/ai/history`, `POST /api/ai/history/:id/feedback` | Persists analysis run, appears in history, saves staff usefulness feedback | As expected | Pass |
+| TC-07 | Cross-tenant isolation & RBAC (`TC-11`) | User B requests User A’s item, delete, QR label, report, AI run, AI match; User A requests `hotel-main` `LF-0001` and `/manager` | All cross-workspace ID requests return `404`; `/manager` returns `403` | All returned `404` and `/manager` returned `403` | Pass |
+| TC-08 | Privacy-safe clarification & re-evaluation | Leaky question blocked (`400`), neutral question saved (`201`), public guest status omits hotel details, PIN reply blocked (`400`), valid reply triggers re-evaluation preserving prior run | Zero leakage on public status; PIN rejected; history retains >= 2 runs | As expected | Pass |
+| TC-09 | Delete item, profile update, logout & re-login | `DELETE /api/items/:id`, `PATCH /api/profile`, `POST /api/auth/sign-out`, invalid login (`401`), valid re-login (`204`), `GET /api/profile` | Deleted item removed; wrong password rejected; updated name & language persist after logout/login | As expected | Pass |
+
+## 3. Initial Failures Discovered & Fixed During Testing
+
+1. **Neutral clarifying question false-positive leak (caught by `npm run eval:ai`):** The neutral `Accessories` fallback question contained `"pouch"` and `"exterior"`, which overlapped with structured words on `LF-0004` / `LF-0005`. Refined `NEUTRAL_CLARIFYING_QUESTIONS` and `STOP_WORDS` in `lib/ai/guards.ts` and added a regression test covering every category. Privacy leakage failures dropped from `4/30` to `0/30`.
+2. **Route-level `loading.tsx` returning HTTP `200` before `redirect("/login")` (caught by `TC-02`):** Removed route-level `loading.tsx` files on protected pages so `requireStaff()` issues a clean HTTP `307` redirect before flushing any body bytes.
+3. **Registration auto-sign-in cookie header (caught by `TC-03`):** Switched `POST /api/auth/register` from manual synthetic `Request` dispatch to `staffAuth().api.signInEmail({ ..., asResponse: true })`, cleanly setting the persistent Better Auth session cookie on registration.
+
+## 4. Security Checklist Verification
+
+- [x] Secrets stored only in `.env.local` / Vercel Environment Variables; `.env.example` committed with placeholders only; `.gitignore` ignores `.env*` except `!.env.example`.
+- [x] Passwords hashed via Better Auth scrypt (`staff_accounts`).
+- [x] Every DB query uses parameterized SQL (`$1, $2, ...`) — zero string concatenation.
+- [x] Every protected endpoint verifies authentication, role permissions, and `workspace_id`.
+- [x] Serverless PostgreSQL rate limiting enforced on login, registration, public reports, and public status lookups; per-user daily AI quotas enforced via `ai_usage_log`.
+- [x] Private item photos stored in Vercel Blob Private store and served via authenticated `no-store` proxy route (`/api/items/[id]/photo`).
+- [x] Security HTTP headers configured globally in `next.config.ts`.
