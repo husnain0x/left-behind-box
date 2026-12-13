@@ -88,12 +88,12 @@ button { cursor: pointer; }
   display: inline-flex;
   min-height: 44px;
   align-items: center;
-  gap: 7px;
-  padding-inline: 10px;
+  gap: 6px;
+  padding-inline: 8px;
   border-radius: 8px;
   color: var(--primary);
-  font-size: 0.875rem;
-  font-weight: 750;
+  font-size: 0.8125rem;
+  font-weight: 700;
   white-space: nowrap;
 }
 .header-link:hover { background: var(--accent); }

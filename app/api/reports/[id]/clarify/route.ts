@@ -144,6 +144,22 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       [id, tracking.hash, staff.workspaceId],
     );
 
+    if (staff.workspaceId === "hotel-main") {
+      await db
+        .query(
+          `INSERT INTO guest_notifications (guest_user_id, type, title, body, action_href)
+           SELECT gu.id, 'lost_and_found', 'Verification Question — Left-Behind Box',
+                  'Our Front Desk team requested one additional detail to help verify your lost-item report.',
+                  '/guest/lost-and-found'
+           FROM lost_reports r
+           JOIN guest_users gu ON gu.id = r.guest_user_id OR lower(gu.email) = lower(r.guest_email)
+           WHERE r.id = $1
+           LIMIT 1`,
+          [id],
+        )
+        .catch(() => {});
+    }
+
     return NextResponse.json(
       {
         clarification: {
