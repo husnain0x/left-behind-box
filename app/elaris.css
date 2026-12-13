@@ -1,0 +1,301 @@
+/* ==========================================================================
+   Élaris Hotels — Centralized Luxury Hospitality Design System
+   Scoped cleanly so existing Left-Behind Box staff ops remain undisturbed.
+   ========================================================================== */
+
+:root {
+  --elaris-obsidian: #0d0d0d;
+  --elaris-deep: #080808;
+  --elaris-charcoal: #161616;
+  --elaris-surface: #121212;
+  --elaris-surface-elevated: #1b1a18;
+  --elaris-gold: #d4af37;
+  --elaris-champagne: #c9a96e;
+  --elaris-gold-light: #e8cf91;
+  --elaris-gold-button: #dfb95c;
+  --elaris-ivory: #f8f4e9;
+  --elaris-ivory-muted: #d8d1c3;
+  --elaris-ivory-subtle: #a89f8e;
+  --elaris-bronze: #8c734a;
+  --elaris-border: rgba(212, 175, 55, 0.22);
+  --elaris-border-strong: rgba(212, 175, 55, 0.48);
+  --elaris-border-subtle: rgba(248, 244, 233, 0.12);
+  --elaris-danger: #e26d5c;
+  --elaris-success: #5fb889;
+}
+
+.elaris-shell {
+  min-height: 100vh;
+  background-color: var(--elaris-deep);
+  color: var(--elaris-ivory);
+  color-scheme: dark;
+  font-family: var(--font-inter), "DM Sans Variable", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+.elaris-shell :focus-visible {
+  outline: 2px solid var(--elaris-gold-light);
+  outline-offset: 3px;
+}
+
+.elaris-serif {
+  font-family: var(--font-cormorant), "Instrument Serif", Georgia, serif;
+}
+
+.elaris-container {
+  width: min(calc(100% - 32px), 1280px);
+  margin-inline: auto;
+}
+
+@media (min-width: 768px) {
+  .elaris-container {
+    width: min(calc(100% - 72px), 1280px);
+  }
+}
+
+/* Buttons matching the official Élaris Hotels reference concept */
+.elaris-btn-gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 46px;
+  padding: 0.72rem 1.65rem;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #e5c36a 0%, #d4af37 52%, #c39a32 100%);
+  color: #0d0d0d;
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  border: 1px solid rgba(232, 207, 145, 0.5);
+  box-shadow: 0 8px 28px rgba(212, 175, 55, 0.22);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease,
+    filter 180ms ease;
+}
+
+.elaris-btn-gold:hover:not(:disabled) {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+  box-shadow: 0 12px 34px rgba(212, 175, 55, 0.32);
+}
+
+.elaris-btn-gold:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.elaris-btn-gold:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.elaris-btn-pill-gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 40px;
+  padding: 0.45rem 1.35rem;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #e7c670 0%, #d4af37 100%);
+  color: #0d0d0d;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  transition: transform 160ms ease, filter 160ms ease, box-shadow 200ms ease;
+}
+
+.elaris-btn-pill-gold:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+  box-shadow: 0 6px 22px rgba(212, 175, 55, 0.28);
+}
+
+.elaris-btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 46px;
+  padding: 0.72rem 1.65rem;
+  border-radius: 6px;
+  background: rgba(13, 13, 13, 0.62);
+  color: var(--elaris-ivory);
+  font-size: 0.9rem;
+  font-weight: 500;
+  letter-spacing: 0.015em;
+  border: 1px solid rgba(248, 244, 233, 0.34);
+  backdrop-filter: blur(6px);
+  transition: border-color 180ms ease, background-color 180ms ease, color 180ms ease, transform 180ms ease;
+}
+
+.elaris-btn-outline:hover:not(:disabled) {
+  border-color: var(--elaris-gold);
+  background: rgba(212, 175, 55, 0.1);
+  color: var(--elaris-gold-light);
+  transform: translateY(-1px);
+}
+
+.elaris-btn-outline:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Animated luxury navigation link underline */
+.elaris-nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding-inline: 2px;
+  color: rgba(248, 244, 233, 0.88);
+  font-size: 0.86rem;
+  font-weight: 450;
+  letter-spacing: 0.02em;
+  transition: color 180ms ease;
+}
+
+.elaris-nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  height: 1px;
+  background: var(--elaris-gold);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.elaris-nav-link:hover,
+.elaris-nav-link[data-active="true"] {
+  color: var(--elaris-gold-light);
+}
+
+.elaris-nav-link:hover::after,
+.elaris-nav-link[data-active="true"]::after {
+  transform: scaleX(1);
+}
+
+/* Luxury surface & hairline borders */
+.elaris-card {
+  background: linear-gradient(180deg, rgba(24, 23, 21, 0.94) 0%, rgba(15, 15, 14, 0.98) 100%);
+  border: 1px solid var(--elaris-border-subtle);
+  border-radius: 6px;
+  transition: border-color 240ms ease, transform 240ms ease, box-shadow 240ms ease;
+}
+
+.elaris-card-hover:hover {
+  border-color: var(--elaris-border-strong);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.45);
+}
+
+.elaris-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: var(--elaris-champagne);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.24em;
+}
+
+.elaris-eyebrow::before {
+  content: "";
+  width: 24px;
+  height: 1px;
+  background: var(--elaris-gold);
+}
+
+/* Luxury form inputs */
+.elaris-input,
+.elaris-select,
+.elaris-textarea {
+  width: 100%;
+  min-height: 46px;
+  padding: 0.65rem 0.95rem;
+  border-radius: 5px;
+  background: rgba(12, 12, 12, 0.85);
+  border: 1px solid rgba(248, 244, 233, 0.18);
+  color: var(--elaris-ivory);
+  font-size: 0.92rem;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.elaris-input::placeholder,
+.elaris-textarea::placeholder {
+  color: rgba(216, 209, 195, 0.48);
+}
+
+.elaris-input:focus,
+.elaris-select:focus,
+.elaris-textarea:focus {
+  outline: none;
+  border-color: var(--elaris-gold);
+  box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.18);
+}
+
+.elaris-select option {
+  background: #141414;
+  color: #f8f4e9;
+}
+
+/* Subtle image hover zoom */
+.elaris-img-zoom {
+  transition: transform 650ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.group:hover .elaris-img-zoom {
+  transform: scale(1.045);
+}
+
+/* React DayPicker custom obsidian & metallic gold theme */
+.elaris-daypicker .rdp-root {
+  --rdp-accent-color: #d4af37;
+  --rdp-accent-background-color: rgba(212, 175, 55, 0.22);
+  --rdp-day-height: 40px;
+  --rdp-day-width: 40px;
+  --rdp-day_button-height: 38px;
+  --rdp-day_button-width: 38px;
+  --rdp-day_button-border-radius: 6px;
+  --rdp-range_middle-background-color: rgba(212, 175, 55, 0.18);
+  --rdp-range_middle-color: #f8f4e9;
+  --rdp-range_start-color: #0d0d0d;
+  --rdp-range_end-color: #0d0d0d;
+  --rdp-today-color: #e8cf91;
+  color: #f8f4e9;
+}
+
+.elaris-daypicker .rdp-month_caption {
+  font-family: var(--font-cormorant), Georgia, serif;
+  font-size: 1.25rem;
+  color: #f8f4e9;
+  padding-bottom: 0.5rem;
+}
+
+.elaris-daypicker .rdp-weekday {
+  color: #a89f8e;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.elaris-daypicker .rdp-disabled {
+  opacity: 0.28;
+}
+
+/* Respect reduced-motion preferences globally */
+@media (prefers-reduced-motion: reduce) {
+  .elaris-btn-gold,
+  .elaris-btn-pill-gold,
+  .elaris-btn-outline,
+  .elaris-nav-link::after,
+  .elaris-img-zoom,
+  .elaris-card {
+    transition: none !important;
+    animation: none !important;
+  }
+}

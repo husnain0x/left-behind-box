@@ -1,73 +1,67 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, Lock } from "lucide-react";
 
-export const metadata: Metadata = { title: "Privacy & AI policy" };
+export const metadata: Metadata = {
+  title: "Privacy & AI Data Policy",
+  description:
+    "How Élaris Hotels and Left-Behind Box protect guest accounts, reservations, private found-item photos, and Google Gemini AI requests.",
+};
 
 export default function PrivacyPage() {
   return (
-    <main className="shell page">
-      <Link href="/" className="back-link">
-        <ArrowLeft aria-hidden="true" size={17} />
-        Back to overview
-      </Link>
-      <div className="form-intro">
-        <h1>Privacy &amp; AI policy</h1>
-        <p>How Left-Behind Box collects, protects, and processes lost-property information.</p>
+    <div className="pb-24">
+      <section className="border-b border-[#D4AF37]/20 bg-[#0A0A0A] py-14 sm:py-20">
+        <div className="elaris-container max-w-3xl space-y-3">
+          <p className="elaris-eyebrow">Data Governance</p>
+          <h1 className="elaris-serif text-4xl sm:text-5xl font-medium text-[#F8F4E9]">
+            Privacy &amp; AI Data Policy
+          </h1>
+          <p className="text-sm text-[#A89F8E]">
+            What data Élaris Hotels &amp; Left-Behind Box collects, how Google Gemini is grounded safely, and how access boundaries are enforced.
+          </p>
+        </div>
+      </section>
+
+      <div className="elaris-container pt-12 max-w-4xl space-y-6 text-sm text-[#D8D1C3] leading-relaxed">
+        <section className="elaris-card p-7 space-y-3">
+          <h2 className="elaris-serif text-2xl text-[#F8F4E9]">1. Data Collected &amp; Isolation</h2>
+          <p>
+            <strong className="text-[#F8F4E9]">Guest Accounts &amp; Reservations:</strong> Name, email address, optional
+            phone number, stay dates, room preferences, and reservation history are stored in isolated guest tables
+            (`guest_users`, `guest_profiles`, `reservations`) with separate `elaris-guest` session cookies and scrypt
+            password hashing. Guests can only view and modify their own bookings.
+          </p>
+          <p>
+            <strong className="text-[#F8F4E9]">Left-Behind Box &amp; Staff Accounts:</strong> Hotel staff authentication
+            (`staff_users`) is completely isolated from guest sign-ups. Found-item photos are stored privately in Vercel
+            Blob and served exclusively through authenticated server proxies (`Cache-Control: no-store`).
+          </p>
+        </section>
+
+        <section className="elaris-card p-7 space-y-3">
+          <h2 className="elaris-serif text-2xl text-[#F8F4E9]">2. How Google Gemini AI Processes Requests</h2>
+          <ul className="space-y-2 list-disc pl-5 text-[#A89F8E]">
+            <li>All Gemini calls run strictly server-side — API credentials are never sent to the browser.</li>
+            <li>For <strong className="text-[#F8F4E9]">AI Reservations</strong>, only room attributes and your stated stay preferences are shared; other guests’ names, occupancy identities, and operational logs are never sent to the model.</li>
+            <li>For <strong className="text-[#F8F4E9]">Left-Behind Box</strong>, guest emails, shelf codes, and claim tokens are stripped before inference, and a deterministic privacy guardrail blocks hidden hotel details or credential requests from clarifying questions.</li>
+            <li>Never submit device PINs, passwords, payment card numbers, or passport numbers in any text field.</li>
+          </ul>
+        </section>
+
+        <section className="elaris-card p-7 space-y-3">
+          <h2 className="elaris-serif text-2xl text-[#F8F4E9]">3. Human Verification &amp; Email Safeguards</h2>
+          <p>
+            AI never independently confirms a reservation or releases property. In demonstration mode, outbound Resend
+            notifications remain restricted to the configured demo allowlist while in-app notifications are recorded
+            inside your Guest Portal.
+          </p>
+        </section>
+
+        <div className="flex flex-wrap gap-3 pt-2">
+          <Link href="/terms" className="elaris-btn-outline text-sm">Terms &amp; Booking Policy</Link>
+          <Link href="/" className="elaris-btn-gold text-sm">Back to Élaris Home</Link>
+        </div>
       </div>
-
-      <div className="privacy-grid">
-        <section className="form-panel fields">
-          <h2>1. Information we collect</h2>
-          <p>
-            <strong>Guests reporting lost items:</strong> Name, email address, item category, date lost,
-            approximate location, and item description (plus any voluntary clarification replies).
-          </p>
-          <p>
-            <strong>Hotel staff &amp; evaluator accounts:</strong> Display name, email address, hashed password
-            (using scrypt via Better Auth), role, language preference, and found-item register entries.
-          </p>
-        </section>
-
-        <section className="form-panel fields">
-          <h2>2. What we never collect or store</h2>
-          <p>
-            Server validation actively rejects device PINs, passwords, passcodes, CVV codes, bank card numbers,
-            and passport/document numbers across reports, clarifications, claims, and staff notes.
-          </p>
-          <p>
-            Photo uploads are automatically disabled for passports, bank cards, and wallets. For phones and laptops,
-            staff confirm live unlock at pickup using a boolean checkbox only—never recording credentials.
-          </p>
-        </section>
-
-        <section className="form-panel fields">
-          <h2>3. How AI matching uses your data</h2>
-          <p>
-            When authorized staff trigger AI semantic matching, only sanitized item attributes (category, description,
-            location, date, brand/color/material) and eligible hotel found-item records from the same workspace are
-            sent to the configured AI provider from our Node.js server.
-          </p>
-          <p>
-            Guest email addresses, internal shelf locations, claim tokens, and private photos are never included in AI
-            prompts. AI clarifying questions are verified by a deterministic privacy guardrail so hidden hotel found-item
-            details are never leaked to guests.
-          </p>
-        </section>
-
-        <section className="form-panel fields">
-          <h2>4. Access control, storage &amp; retention</h2>
-          <p>
-            <Lock aria-hidden="true" size={15} className="inline-icon" /> Private item photos are stored in a private
-            Vercel Blob store and delivered only through session-checked server routes with caching disabled.
-          </p>
-          <p>
-            Public self-registered evaluator accounts operate in isolated personal workspaces and cannot view or
-            modify live hotel register records or another user’s data. Records with active claim or handover audit
-            trails use controlled archiving rather than destructive deletion to preserve custody accountability.
-          </p>
-        </section>
-      </div>
-    </main>
+    </div>
   );
 }
