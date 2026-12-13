@@ -1,21 +1,42 @@
-# Left-Behind Box
+# Élaris Hotels & Left-Behind Box
 
-**AI-assisted hotel lost-and-found management system** that helps front-desk and housekeeping teams match guests’ everyday lost-item descriptions with stored found-property records using grounded Level 3 semantic AI, privacy-safe ambiguity clarification, and human-verified handover.
+**AI-powered luxury hotel platform and grounded lost-and-found management system** — uniting an international luxury hotel experience (*Every Stay, Extraordinary.*), deterministic PostgreSQL suite reservations, a Level 3 Gemini AI Reservation Concierge, and the original **Left-Behind Box** AI lost-and-found guest-care system.
 
 - **Repository:** https://github.com/husnain0x/left-behind-box
 - **Live Production URL:** https://left-behind-box.vercel.app
 
 ---
 
-## Screenshots (Live Production)
+## Screenshots
 
-| Landing Page (Desktop) | Operations Dashboard |
+| Élaris Hotels Homepage (Desktop) | Rooms & Private Suites |
 |---|---|
-| ![Landing Page](docs/screenshots/landing-desktop.png) | ![Operations Dashboard](docs/screenshots/dashboard-desktop.png) |
+| ![Élaris Homepage](docs/screenshots/elaris/homepage-desktop.png) | ![Rooms Catalogue](docs/screenshots/elaris/rooms-catalogue.png) |
 
-| Lost Item Reports & AI Matching | Landing Page (360px Mobile) |
+| Guest Portal & Bookings | Front Desk Reservations & Stay Bridge |
 |---|---|
-| ![Reports and AI Matching](docs/screenshots/reports-ai-desktop.png) | ![Mobile 360px](docs/screenshots/landing-mobile.png) |
+| ![Guest Portal](docs/screenshots/elaris/guest-portal.png) | ![Staff Reservations](docs/screenshots/elaris/staff-reservations.png) |
+
+| Left-Behind Box Dashboard | Lost-Item AI Matching |
+|---|---|
+| ![Operations Dashboard](docs/screenshots/dashboard-desktop.png) | ![Reports and AI Matching](docs/screenshots/reports-ai-desktop.png) |
+
+---
+
+## Dual Level 3 AI Engines (Google Gemini `gemini-3.5-flash-lite` + `gemini-embedding-001`)
+
+1. **Primary Academic Problem — Left-Behind Box Lost-Item Matching (`lib/ai/*`):**
+   - Grounded 7-stage semantic matching between guest lost-item descriptions and housekeeping records (`19/19 (100%)` Top-1 accuracy vs. `7/19 (37%)` keyword baseline, `0/30` privacy leaks, `29/30` batch pass rate).
+2. **Integrated Hospitality Expansion — Élaris AI Reservation Concierge (`lib/reservations/*`):**
+   - Extracts natural-language stay preferences in English, Urdu, and Roman Urdu, enforces authoritative PostgreSQL anti-double-booking availability (`btree_gist`), ranks only verified available rooms with 768-dim semantic preference embeddings, and requires explicit guest confirmation (`34/35 (97%)` pass rate, `13/13 (100%)` preference match vs. `2/13 (15%)` naive baseline, `0` hallucinated rooms, `0` invalid availability).
+   - Front Desk check-in/checkout (`/reservations`) automatically creates verified `guest_stays` records that feed directly into Left-Behind Box evidence.
+
+Detailed technical documentation:
+- [docs/ELARIS_HOTELS_ARCHITECTURE_AND_EVALUATION.md](docs/ELARIS_HOTELS_ARCHITECTURE_AND_EVALUATION.md)
+- [docs/SYSTEM_DESIGN_AND_ARCHITECTURE.md](docs/SYSTEM_DESIGN_AND_ARCHITECTURE.md)
+- [docs/AI_PIPELINE_AND_EVALUATION.md](docs/AI_PIPELINE_AND_EVALUATION.md)
+- [docs/TEST_RESULTS_AND_SECURITY.md](docs/TEST_RESULTS_AND_SECURITY.md)
+- [docs/VIVA_AND_SUBMISSION_GUIDE.md](docs/VIVA_AND_SUBMISSION_GUIDE.md)
 
 ---
 
