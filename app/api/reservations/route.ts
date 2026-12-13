@@ -58,6 +58,8 @@ export async function POST(request: Request) {
       children: parsed.data.children,
       specialRequests: parsed.data.specialRequests ?? null,
       aiRunId: parsed.data.aiRunId ?? null,
+      promotionCode: parsed.data.promotionCode ?? null,
+      holdId: parsed.data.holdId ?? null,
       paymentMode: parsed.data.paymentMode,
     });
 
