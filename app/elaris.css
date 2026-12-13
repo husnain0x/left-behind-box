@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Élaris Hotels — Centralized Luxury Hospitality Design System
-   Scoped cleanly so existing Left-Behind Box staff ops remain undisturbed.
+   Élaris Hotels — Centralized Luxury Hospitality Design System (Project Extreme)
+   Scoped cleanly to .elaris-shell so Left-Behind Box staff ops remain undisturbed.
    ========================================================================== */
 
 :root {
@@ -18,20 +18,21 @@
   --elaris-ivory-subtle: #a89f8e;
   --elaris-bronze: #8c734a;
   --elaris-border: rgba(212, 175, 55, 0.22);
-  --elaris-border-strong: rgba(212, 175, 55, 0.48);
+  --elaris-border-strong: rgba(212, 175, 55, 0.5);
   --elaris-border-subtle: rgba(248, 244, 233, 0.12);
   --elaris-danger: #e26d5c;
   --elaris-success: #5fb889;
 }
 
 .elaris-shell {
-  min-height: 100vh;
+  min-height: 100dvh;
   background-color: var(--elaris-deep);
   color: var(--elaris-ivory);
   color-scheme: dark;
   font-family: var(--font-inter), "DM Sans Variable", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 .elaris-shell :focus-visible {
@@ -43,15 +44,60 @@
   font-family: var(--font-cormorant), "Instrument Serif", Georgia, serif;
 }
 
+/* Fluid Mobile-First Typography Scale (tuned for 320px–1920px & 1366x768 laptops) */
+.elaris-display-hero {
+  font-size: clamp(2.25rem, 6.2vw, 5.15rem);
+  line-height: 1.02;
+  letter-spacing: -0.012em;
+}
+
+.elaris-display-tagline {
+  font-size: clamp(1.2rem, 2.6vw, 2.05rem);
+  line-height: 1.24;
+}
+
+.elaris-heading-section {
+  font-size: clamp(1.65rem, 3.6vw, 3.05rem);
+  line-height: 1.08;
+}
+
 .elaris-container {
-  width: min(calc(100% - 32px), 1280px);
+  width: min(calc(100% - 28px), 1280px);
   margin-inline: auto;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 640px) {
+  .elaris-container {
+    width: min(calc(100% - 48px), 1280px);
+  }
+}
+
+@media (min-width: 1024px) {
   .elaris-container {
     width: min(calc(100% - 72px), 1280px);
   }
+}
+
+/* Ambient Ken Burns architectural motion (automatically paused when offscreen/hidden/reduced-motion) */
+@keyframes elarisKenBurns {
+  0% {
+    transform: scale(1.0) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.065) translate3d(-0.8%, -0.5%, 0);
+  }
+  100% {
+    transform: scale(1.0) translate3d(0, 0, 0);
+  }
+}
+
+.elaris-ambient-motion {
+  animation: elarisKenBurns 26s ease-in-out infinite;
+  will-change: transform;
+}
+
+.elaris-ambient-paused {
+  animation-play-state: paused !important;
 }
 
 /* Buttons matching the official Élaris Hotels reference concept */
@@ -60,12 +106,12 @@
   align-items: center;
   justify-content: center;
   gap: 0.55rem;
-  min-height: 46px;
-  padding: 0.72rem 1.65rem;
+  min-height: 44px;
+  padding: 0.68rem 1.55rem;
   border-radius: 6px;
   background: linear-gradient(135deg, #e5c36a 0%, #d4af37 52%, #c39a32 100%);
   color: #0d0d0d;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   font-weight: 600;
   letter-spacing: 0.015em;
   border: 1px solid rgba(232, 207, 145, 0.5);
@@ -78,11 +124,11 @@
 .elaris-btn-gold:hover:not(:disabled) {
   transform: translateY(-1px);
   filter: brightness(1.06);
-  box-shadow: 0 12px 34px rgba(212, 175, 55, 0.32);
+  box-shadow: 0 12px 34px rgba(212, 175, 55, 0.34);
 }
 
 .elaris-btn-gold:active:not(:disabled) {
-  transform: translateY(0);
+  transform: translateY(0) scale(0.99);
 }
 
 .elaris-btn-gold:disabled {
@@ -95,12 +141,12 @@
   align-items: center;
   justify-content: center;
   gap: 0.45rem;
-  min-height: 40px;
-  padding: 0.45rem 1.35rem;
+  min-height: 38px;
+  padding: 0.42rem 1.25rem;
   border-radius: 9999px;
   background: linear-gradient(135deg, #e7c670 0%, #d4af37 100%);
   color: #0d0d0d;
-  font-size: 0.85rem;
+  font-size: 0.83rem;
   font-weight: 600;
   letter-spacing: 0.02em;
   transition: transform 160ms ease, filter 160ms ease, box-shadow 200ms ease;
@@ -109,7 +155,7 @@
 .elaris-btn-pill-gold:hover {
   transform: translateY(-1px);
   filter: brightness(1.06);
-  box-shadow: 0 6px 22px rgba(212, 175, 55, 0.28);
+  box-shadow: 0 6px 22px rgba(212, 175, 55, 0.3);
 }
 
 .elaris-btn-outline {
@@ -117,12 +163,12 @@
   align-items: center;
   justify-content: center;
   gap: 0.55rem;
-  min-height: 46px;
-  padding: 0.72rem 1.65rem;
+  min-height: 44px;
+  padding: 0.68rem 1.55rem;
   border-radius: 6px;
   background: rgba(13, 13, 13, 0.62);
   color: var(--elaris-ivory);
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   font-weight: 500;
   letter-spacing: 0.015em;
   border: 1px solid rgba(248, 244, 233, 0.34);
@@ -147,12 +193,13 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
+  min-height: 38px;
   padding-inline: 2px;
   color: rgba(248, 244, 233, 0.88);
-  font-size: 0.86rem;
+  font-size: 0.84rem;
   font-weight: 450;
   letter-spacing: 0.02em;
+  white-space: nowrap;
   transition: color 180ms ease;
 }
 
@@ -161,7 +208,7 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 6px;
+  bottom: 5px;
   height: 1px;
   background: var(--elaris-gold);
   transform: scaleX(0);
@@ -181,7 +228,7 @@
 
 /* Luxury surface & hairline borders */
 .elaris-card {
-  background: linear-gradient(180deg, rgba(24, 23, 21, 0.94) 0%, rgba(15, 15, 14, 0.98) 100%);
+  background: linear-gradient(180deg, rgba(24, 23, 21, 0.94) 0%, rgba(14, 14, 13, 0.98) 100%);
   border: 1px solid var(--elaris-border-subtle);
   border-radius: 6px;
   transition: border-color 240ms ease, transform 240ms ease, box-shadow 240ms ease;
@@ -192,12 +239,22 @@
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.45);
 }
 
+/* Luxury Digital Reservation Pass surface */
+.elaris-pass-surface {
+  background:
+    radial-gradient(ellipse at 92% 8%, rgba(212, 175, 55, 0.16) 0%, transparent 52%),
+    radial-gradient(ellipse at 8% 92%, rgba(201, 169, 110, 0.1) 0%, transparent 48%),
+    linear-gradient(145deg, #141310 0%, #0b0b0a 56%, #13110e 100%);
+  border: 1px solid rgba(212, 175, 55, 0.48);
+  box-shadow: 0 28px 72px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(232, 207, 145, 0.28);
+}
+
 .elaris-eyebrow {
   display: inline-flex;
   align-items: center;
   gap: 0.65rem;
   color: var(--elaris-champagne);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.24em;
@@ -205,7 +262,7 @@
 
 .elaris-eyebrow::before {
   content: "";
-  width: 24px;
+  width: 22px;
   height: 1px;
   background: var(--elaris-gold);
 }
@@ -215,14 +272,14 @@
 .elaris-select,
 .elaris-textarea {
   width: 100%;
-  min-height: 46px;
-  padding: 0.65rem 0.95rem;
+  min-height: 44px;
+  padding: 0.6rem 0.9rem;
   border-radius: 5px;
-  background: rgba(12, 12, 12, 0.85);
+  background: rgba(12, 12, 12, 0.88);
   border: 1px solid rgba(248, 244, 233, 0.18);
   color: var(--elaris-ivory);
-  font-size: 0.92rem;
-  transition: border-color 180ms ease, box-shadow 180ms ease;
+  font-size: 0.9rem;
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
 }
 
 .elaris-input::placeholder,
@@ -235,6 +292,7 @@
 .elaris-textarea:focus {
   outline: none;
   border-color: var(--elaris-gold);
+  background: rgba(18, 17, 15, 0.95);
   box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.18);
 }
 
@@ -252,14 +310,14 @@
   transform: scale(1.045);
 }
 
-/* React DayPicker custom obsidian & metallic gold theme */
+/* Intelligent Availability Calendar (React DayPicker obsidian & gold) */
 .elaris-daypicker .rdp-root {
   --rdp-accent-color: #d4af37;
   --rdp-accent-background-color: rgba(212, 175, 55, 0.22);
-  --rdp-day-height: 40px;
-  --rdp-day-width: 40px;
-  --rdp-day_button-height: 38px;
-  --rdp-day_button-width: 38px;
+  --rdp-day-height: 52px;
+  --rdp-day-width: 44px;
+  --rdp-day_button-height: 48px;
+  --rdp-day_button-width: 42px;
   --rdp-day_button-border-radius: 6px;
   --rdp-range_middle-background-color: rgba(212, 175, 55, 0.18);
   --rdp-range_middle-color: #f8f4e9;
@@ -267,6 +325,15 @@
   --rdp-range_end-color: #0d0d0d;
   --rdp-today-color: #e8cf91;
   color: #f8f4e9;
+}
+
+@media (max-width: 420px) {
+  .elaris-daypicker .rdp-root {
+    --rdp-day-height: 44px;
+    --rdp-day-width: 38px;
+    --rdp-day_button-height: 42px;
+    --rdp-day_button-width: 36px;
+  }
 }
 
 .elaris-daypicker .rdp-month_caption {
@@ -278,17 +345,40 @@
 
 .elaris-daypicker .rdp-weekday {
   color: #a89f8e;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   text-transform: uppercase;
   letter-spacing: 0.12em;
 }
 
 .elaris-daypicker .rdp-disabled {
-  opacity: 0.28;
+  opacity: 0.25;
+}
+
+/* Print stylesheet for Digital Reservation Pass */
+@media print {
+  header,
+  footer,
+  nav,
+  .elaris-no-print {
+    display: none !important;
+  }
+  .elaris-shell {
+    background: #ffffff !important;
+    color: #0d0d0d !important;
+  }
+  .elaris-pass-surface {
+    background: #0d0d0d !important;
+    color: #f8f4e9 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
 }
 
 /* Respect reduced-motion preferences globally */
 @media (prefers-reduced-motion: reduce) {
+  .elaris-ambient-motion,
   .elaris-btn-gold,
   .elaris-btn-pill-gold,
   .elaris-btn-outline,

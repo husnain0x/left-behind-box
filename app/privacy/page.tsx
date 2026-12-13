@@ -57,6 +57,28 @@ export default function PrivacyPage() {
           </p>
         </section>
 
+        <section className="elaris-card p-7 space-y-3">
+          <h2 className="elaris-serif text-2xl text-[#F8F4E9]">4. Payment Privacy, Hosted Checkout &amp; Digital Passes</h2>
+          <ul className="space-y-2 list-disc pl-5 text-[#A89F8E]">
+            <li>
+              <strong className="text-[#F8F4E9]">Zero Raw Card Storage:</strong> Élaris Hotels uses a provider-hosted
+              checkout architecture (currently operating in Sandbox / Test Mode mirroring SBP-regulated Safepay and
+              PayFast Pakistan rails). Raw card numbers, CVVs, PINs, and OTP codes are strictly rejected by server APIs
+              and are never logged, stored, or sent to Google Gemini.
+            </li>
+            <li>
+              <strong className="text-[#F8F4E9]">Verified Webhooks &amp; Pricing Integrity:</strong> All promotional
+              discounts, nightly rates, and totals are calculated server-side in integer minor units and reconciled via
+              HMAC-SHA256 signed webhook events with idempotency keys.
+            </li>
+            <li>
+              <strong className="text-[#F8F4E9]">Privacy-Safe QR Passes:</strong> Digital Reservation Card QR codes
+              encode only an opaque HMAC-signed booking reference (`ELR-PASS:...`)—never guest emails, phone numbers,
+              or payment credentials.
+            </li>
+          </ul>
+        </section>
+
         <div className="flex flex-wrap gap-3 pt-2">
           <Link href="/terms" className="elaris-btn-outline text-sm">Terms &amp; Booking Policy</Link>
           <Link href="/" className="elaris-btn-gold text-sm">Back to Élaris Home</Link>

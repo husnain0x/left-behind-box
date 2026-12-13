@@ -4,8 +4,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { Calendar, Edit3, Loader2, ShieldCheck, Trash2, X } from "lucide-react";
+import { Calendar, Edit3, Loader2, QrCode, ShieldCheck, Tag, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
+import { DigitalReservationCard } from "@/components/elaris/digital-reservation-card";
+import { formatMoney } from "@/lib/pricing/money";
 import type { ReservationRecord } from "@/lib/reservations/engine";
 
 export function GuestBookingsClient({
@@ -27,6 +29,7 @@ export function GuestBookingsClient({
   const [editChildren, setEditChildren] = useState(0);
   const [editNotes, setEditNotes] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [expandedPassId, setExpandedPassId] = useState<string | null>(null);
 
   const filtered = reservations.filter((r) => {
     if (tab === "upcoming") return r.status === "pending" || r.status === "confirmed" || r.status === "checked_in";
@@ -166,6 +169,13 @@ export function GuestBookingsClient({
                     {r.specialRequests && (
                       <p className="text-xs text-[#A89F8E]">Request: {r.specialRequests}</p>
                     )}
+                    {r.appliedPromotionCode && (
+                      <p className="text-xs text-[#E8CF91] inline-flex items-center gap-1.5">
+                        <Tag size={13} className="text-[#D4AF37]" />
+                        Offer {r.appliedPromotionCode}
+                        {r.discountMinor ? ` (−${formatMoney(r.discountMinor, r.currency ?? "PKR")})` : ""}
+                      </p>
+                    )}
                     {r.stayId && (
                       <p className="text-xs text-[#5FB889] inline-flex items-center gap-1.5">
                         <ShieldCheck size={14} /> Verified hotel stay linked to Left-Behind Box guest care
@@ -174,8 +184,25 @@ export function GuestBookingsClient({
                   </div>
 
                   <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
-                    <span className="text-[0.72rem] text-[#8C734A]">Pay at Property (Demonstration)</span>
-                    <div className="flex flex-wrap gap-2.5">
+                    <div className="space-y-0.5">
+                      {r.totalMinor !== null && r.totalMinor !== undefined && (
+                        <p className="elaris-serif text-xl text-[#E8CF91] leading-none">
+                          {formatMoney(r.totalMinor, r.currency ?? "PKR")}
+                        </p>
+                      )}
+                      <span className="text-[0.7rem] text-[#8C734A] block">
+                        {r.maskedPaymentLabel ?? "Pay at Property (Demonstration)"} · {r.paymentStatus.replace("_", " ")}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setExpandedPassId((cur) => (cur === r.id ? null : r.id))}
+                        className="inline-flex items-center gap-1.5 rounded border border-[#D4AF37]/45 bg-[#D4AF37]/12 px-3 py-1.5 text-xs font-medium text-[#E8CF91] hover:bg-[#D4AF37]/20 transition-colors"
+                      >
+                        <QrCode size={13} />
+                        {expandedPassId === r.id ? "Hide Pass" : "Digital Pass"}
+                      </button>
                       {canEdit && (
                         <>
                           <button
@@ -205,6 +232,11 @@ export function GuestBookingsClient({
                     </div>
                   </div>
                 </div>
+                {expandedPassId === r.id && (
+                  <div className="md:col-span-12 border-t border-[#D4AF37]/25 p-5 bg-[#090908]">
+                    <DigitalReservationCard reservation={r} compact />
+                  </div>
+                )}
               </article>
             );
           })}

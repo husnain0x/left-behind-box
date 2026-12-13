@@ -1,35 +1,42 @@
 "use client";
 
 import { useEffect } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 
+gsap.registerPlugin(ScrollTrigger);
+
 /**
- * Route-scoped Lenis smooth scrolling for public luxury hotel pages.
- * Automatically disables when the user prefers reduced motion and preserves
- * native keyboard navigation.
+ * Route-scoped Lenis smooth scrolling synchronized with GSAP ScrollTrigger.
+ * - Automatically disabled on touch/mobile devices (< 1024px or coarse pointer)
+ *   so mobile preserves crisp native touch scrolling.
+ * - Automatically disabled when prefers-reduced-motion is enabled.
+ * - Preserves keyboard scrolling, anchor jumps, and browser history navigation.
  */
 export function SmoothScrollProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 1024) return;
 
     const lenis = new Lenis({
       duration: 1.05,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
-      touchMultiplier: 1.3,
+      anchors: true,
     });
 
-    let rafId = 0;
-    function raf(time: number) {
-      lenis.raf(time);
-      rafId = requestAnimationFrame(raf);
-    }
-    rafId = requestAnimationFrame(raf);
+    lenis.on("scroll", ScrollTrigger.update);
+
+    const tick = (time: number) => {
+      lenis.raf(time * 1000);
+    };
+    gsap.ticker.add(tick);
+    gsap.ticker.lagSmoothing(0);
 
     return () => {
-      cancelAnimationFrame(rafId);
+      gsap.ticker.remove(tick);
       lenis.destroy();
     };
   }, []);

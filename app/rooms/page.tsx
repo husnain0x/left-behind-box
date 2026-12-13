@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, BedDouble, Check, Sparkles, Users } from "lucide-react";
+import { ArrowRight, BedDouble, Check, Sparkles, Tag, Users } from "lucide-react";
+import { SuiteFavoriteButton } from "@/components/elaris/suite-favorite-button";
+import { getGuest } from "@/lib/guest-session";
+import { formatMoney } from "@/lib/pricing/money";
 import { addDaysIso, getHotelTodayIso, listRoomTypesWithGallery } from "@/lib/reservations/engine";
 
 export const metadata: Metadata = {
@@ -13,9 +16,10 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function RoomsCataloguePage() {
-  const [roomTypes, todayIso] = await Promise.all([
+  const [roomTypes, todayIso, guest] = await Promise.all([
     listRoomTypesWithGallery(),
     getHotelTodayIso().catch(() => new Date().toISOString().slice(0, 10)),
+    getGuest(),
   ]);
 
   const checkIn = addDaysIso(todayIso, 2);
@@ -57,13 +61,16 @@ export default async function RoomsCataloguePage() {
                 sizes="(max-width: 1024px) 100vw, 50vw"
                 className="elaris-img-zoom object-cover"
               />
-              <div className="absolute top-4 left-4 flex gap-2">
-                <span className="rounded bg-[#0D0D0D]/85 border border-[#D4AF37]/40 px-3 py-1 text-xs text-[#E8CF91]">
-                  {room.sizeSqm} m²
-                </span>
-                <span className="rounded bg-[#0D0D0D]/85 border border-white/15 px-3 py-1 text-xs text-[#F8F4E9]">
-                  {room.reservableRooms} active {room.reservableRooms === 1 ? "room" : "rooms"}
-                </span>
+              <div className="absolute top-4 left-4 right-4 flex items-center justify-between gap-2">
+                <div className="flex gap-2">
+                  <span className="rounded bg-[#0D0D0D]/85 border border-[#D4AF37]/40 px-3 py-1 text-xs text-[#E8CF91]">
+                    {room.sizeSqm} m²
+                  </span>
+                  <span className="rounded bg-[#0D0D0D]/85 border border-white/15 px-3 py-1 text-xs text-[#F8F4E9]">
+                    {room.reservableRooms} active {room.reservableRooms === 1 ? "room" : "rooms"}
+                  </span>
+                </div>
+                <SuiteFavoriteButton roomTypeId={room.id} guestSignedIn={Boolean(guest)} />
               </div>
             </div>
 
@@ -93,7 +100,22 @@ export default async function RoomsCataloguePage() {
               </div>
 
               <div className="mt-8 pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-4">
-                <p className="text-xs text-[#8C734A]">{room.rateNotice}</p>
+                <div className="space-y-1">
+                  {room.weekdayNightlyMinor !== null ? (
+                    <>
+                      <p className="elaris-serif text-2xl text-[#E8CF91] leading-none">
+                        {formatMoney(room.weekdayNightlyMinor, room.currency)}
+                        <span className="text-xs font-sans text-[#A89F8E]"> / weekday night</span>
+                      </p>
+                      <p className="text-[0.7rem] text-[#8C734A] inline-flex items-center gap-1.5">
+                        <Tag size={11} className="text-[#D4AF37]" />
+                        Weekend: {room.weekendNightlyMinor ? formatMoney(room.weekendNightlyMinor, room.currency) : "—"} · Demo rate (no real charge)
+                      </p>
+                    </>
+                  ) : (
+                    <p className="text-xs text-[#8C734A]">{room.rateNotice}</p>
+                  )}
+                </div>
                 <div className="flex flex-wrap gap-3">
                   <Link href={`/rooms/${room.slug}`} className="elaris-btn-outline text-sm">
                     Explore Suite
