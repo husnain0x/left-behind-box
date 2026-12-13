@@ -86,10 +86,18 @@ Evaluated against **35 labeled synthetic development test cases** (`synthetic_de
 | `npm run test:all` (Left-Behind Box unit & failure recovery) | **14/14 Pass** |
 | `npm run test:integration` (Left-Behind Box regression `TC-01`–`TC-10`) | **10/10 Pass** (zero regressions) |
 | `npm run test:reservations` (Élaris Reservations, 5-way concurrent double-booking race, AI Concierge, Check-In -> `guest_stays` -> Left-Behind Box bridge `RES-01`–`RES-08`) | **8/8 Pass** |
-| **Google Chrome E2E** (`360px`, `390px`, `768px`, `1024px`, `1440px`) | **Pass** — `0` console errors, `0` page errors, `0` bad responses, `0px` horizontal overflow |
-| **Microsoft Edge E2E** (`360px`, `390px`, `768px`, `1024px`, `1440px`) | **Pass** — `0` console errors, `0` page errors, `0` bad responses, `0px` horizontal overflow |
-| **Lighthouse (`/`)** | Performance **91**, Accessibility **97**, Best Practices **100**, SEO **100** (`LCP 2.6s`, `CLS 0`) |
-| **Lighthouse (`/rooms`)** | Performance **100**, Accessibility **96**, Best Practices **100**, SEO **100** (`LCP 1.1s`, `CLS 0`) |
+| **Google Chrome E2E (Local & Live Production)** (`360px`–`1440px`) | **Pass** — `0` console errors, `0` page errors, `0` bad responses, `0px` horizontal overflow |
+| **Microsoft Edge E2E (Local & Live Production)** (`360px`–`1440px`) | **Pass** — `0` console errors, `0` page errors, `0` bad responses, `0px` horizontal overflow |
+| **Lighthouse Live Production (`/`)** | Performance **97**, Accessibility **97**, Best Practices **100**, SEO **100** (`LCP 2.4s`, `CLS 0`) |
+| **Lighthouse Live Production (`/rooms`)** | Performance **98**, Accessibility **96**, Best Practices **100**, SEO **100** (`LCP 2.1s`, `CLS 0`) |
+
+### Live Production Verification Summary (`https://left-behind-box.vercel.app`)
+- **Production Backup & Additive Migration `011`:** Verified 23-table logical backup (`%LOCALAPPDATA%\LeftBehindBox\classroom\before-011-elaris-prod-verified.json`, `181 KB`) taken prior to applying `011-elaris-hotels.sql` twice (2/2 idempotent passes) on `/left_behind_box_classroom`. Preserved 100% of existing production records (`staff_users: 4`, `found_items: 18`, `lost_reports: 10`, `guest_stays: 8`, `ai_match_runs: 2`) and identical SHA-256 fingerprints on all staff password hashes.
+- **`PROD-01` Public, Security & SEO:** `/api/health` (`200`, `database: connected`, `gemini-3.5-flash-lite`), all 13 public/SEO routes `200`, security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`), all 7 private routes redirect (`307`).
+- **`PROD-02` Isolated Guest Auth:** Registration/login/profile via `elaris-guest`, duplicate email `409`, zero staff privilege escalation (`401` on `/api/items` and `/api/staff/reservations`).
+- **`PROD-03` Live Concurrency & Isolation:** Overlap `409`, back-to-back `201`, **4-way simultaneous production race on Neon DB -> `[201, 409, 409, 409]`**, cross-guest access blocked (`404`).
+- **`PROD-04` AI Engine #1 Live (Reservations):** Live Gemini `gemini-3.5-flash-lite` + `gemini-embedding-001` (`retrieval: sql-availability+embeddings`), excluded occupied Room `801`, returned grounded ranked rooms (`307`, `501`, `502`, `901`), and returned clarifying question with `0` rooms on missing dates.
+- **`PROD-05` Staff RBAC, Check-In Bridge & AI Engine #2 Live (Left-Behind Box):** Verified live production logins (`204`) and strict RBAC for `housekeeping@example.com`, `frontdesk@example.com`, and `manager@example.com`; verified Front Desk Check-In -> `guest_stays` -> Checkout -> Guest Portal Lost Report -> Live Left-Behind Box AI match (`gemini-3.5-flash-lite`, `retrieval: embeddings+lexical`, `top: LF-0006`, `score: 92`). Temporary QA rows cleaned up cleanly.
 
 ---
 
@@ -98,9 +106,9 @@ Evaluated against **35 labeled synthetic development test cases** (`synthetic_de
 ### Known Limitations
 - **Payments:** Real payment processing is intentionally disabled (`Pay at Property — Demonstration Mode`, zero fabricated room rates or real charges) per Section 21 until merchant credentials and commercial pricing are approved.
 - **Email Allowlist:** Resend emails remain fail-closed to `CLAIM_TEST_RECIPIENT` in demo mode; guest notifications always persist reliably in-app inside `/guest/notifications`.
-- **Gemini Free Tier Latency & Quotas:** Two-stage Gemini inference averages `~6.8s` and can experience occasional free-tier rate limits or transient 503s; both AI engines automatically fall back to clearly labeled deterministic modes without blocking manual booking or lost-item workflows.
+- **Gemini Free Tier Latency & Quotas:** Two-stage Gemini inference averages `~6.8s` (observed `~7.9s–10.5s` on live serverless cold calls) and can experience occasional free-tier rate limits or transient 503s; both AI engines automatically fall back to clearly labeled deterministic modes without blocking manual booking or lost-item workflows.
 - **Academic Participation:** Real user interviews, 5-user usability testing, instructor approval of the expanded Élaris Hotels scope, and the final demo video must be completed personally by the student.
 
 ### Rollback Strategy
-1. **Application Rollback:** Production `main` stays pinned to verified Left-Behind Box commit `68789a5` (Vercel deployment `dpl_GY7UivHp6vq9BbZcfwrFdcM1Z2HN`) until approved merge, enabling instant 1-click Vercel rollback.
-2. **Database Rollback:** A full 23-table logical backup snapshot of `/left_behind_box_classroom` is stored at `%LOCALAPPDATA%\LeftBehindBox\classroom\before-011-elaris-snapshot.json`. Because Migration `011-elaris-hotels.sql` is strictly additive, existing Left-Behind Box code continues operating even if rolled back, and all new tables (`guest_*`, `room_types`, `room_images`, `room_blocks`, `reservations`, `reservation_status_history`, `ai_reservation_*`, `ai_guest_usage_log`, `guest_notifications`) can be cleanly dropped in reverse order if ever needed.
+1. **Application Rollback:** Instant 1-click Vercel rollback to the last pre-Élaris verified Left-Behind Box production deployment **`dpl_GY7UivHp6vq9BbZcfwrFdcM1Z2HN`** (commit `68789a5`) via `vercel rollback` or the Vercel Dashboard, or `git revert -m 1 6a6af88`.
+2. **Database Rollback:** A verified 23-table logical backup of `/left_behind_box_classroom` is stored at `%LOCALAPPDATA%\LeftBehindBox\classroom\before-011-elaris-prod-verified.json` (`181 KB`, plus earlier snapshot `before-011-elaris-snapshot.json`). Because Migration `011-elaris-hotels.sql` is strictly additive, existing Left-Behind Box code continues operating safely even after an application rollback, and all new tables (`guest_*`, `room_types`, `room_images`, `room_blocks`, `reservations`, `reservation_status_history`, `ai_reservation_*`, `ai_guest_usage_log`, `guest_notifications`) can be dropped in reverse dependency order if ever needed.

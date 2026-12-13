@@ -11,7 +11,7 @@
 
 | Élaris Hotels Homepage (Desktop) | Rooms & Private Suites |
 |---|---|
-| ![Élaris Homepage](docs/screenshots/elaris/homepage-desktop.png) | ![Rooms Catalogue](docs/screenshots/elaris/rooms-catalogue.png) |
+| ![Élaris Homepage](docs/screenshots/elaris/live-prod-homepage-desktop.png) | ![Rooms Catalogue](docs/screenshots/elaris/rooms-catalogue.png) |
 
 | Guest Portal & Bookings | Front Desk Reservations & Stay Bridge |
 |---|---|
