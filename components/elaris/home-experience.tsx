@@ -166,13 +166,28 @@ export function HomeExperience({
     };
   }, []);
 
-  // GSAP Opening Choreography (SplitText + ScrollTrigger + Desktop Multi-Scene Storytelling)
+  // GSAP Opening Choreography (Desktop SplitText + ScrollTrigger; lightweight mobile hero settle, zero scroll-triggers on mobile!)
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const isDesktop = window.innerWidth >= 1024;
+    if (!isDesktop) {
+      // On mobile (< 1024px), keep native scrolling 100% free of ScrollTrigger overhead & run only one ultra-light hero fade
+      const ctx = gsap.context(() => {
+        gsap.from(".hero-stagger", {
+          y: 10,
+          opacity: 0,
+          duration: 0.35,
+          stagger: 0.04,
+          ease: "power2.out",
+          clearProps: "transform,opacity",
+        });
+      }, root);
+      return () => ctx.revert();
+    }
+
     const returningVisitor = (() => {
       try {
         const seen = sessionStorage.getItem("elaris_intro_seen") === "1";
@@ -434,7 +449,7 @@ export function HomeExperience({
         <div className="elaris-container">
           <form
             onSubmit={handleAvailabilitySubmit}
-            className="rounded-md border border-[#D4AF37]/32 bg-[#111110]/96 backdrop-blur-md p-4 sm:p-6 shadow-[0_24px_60px_rgba(0,0,0,0.68)]"
+            className="rounded-md border border-[#D4AF37]/32 bg-[#111110]/98 lg:bg-[#111110]/95 lg:backdrop-blur-md p-4 sm:p-6 shadow-[0_24px_60px_rgba(0,0,0,0.68)]"
           >
             <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-12 items-end">
               <div className="lg:col-span-2">

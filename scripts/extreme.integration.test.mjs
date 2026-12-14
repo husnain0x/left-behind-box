@@ -531,7 +531,112 @@ try {
     `  ✔ EXT-07: Upgraded AI Concierge (mode=${aiRes.json.mode}, model=${aiRes.json.modelName}, top=${topRec.roomId}, demoTotal=${topRec.pricing.totalMinor}, offer=${topRec.pricing.bestEligibleOffer.code}) passed`,
   );
 
-  console.log("\nALL 7 PROJECT EXTREME INTEGRATION SUITES PASSED 100%!\n");
+  // =========================================================================
+  // EXT-08: Cross-Table Concurrency (Simultaneous Direct Booking vs. Hold + Modification vs. Hold)
+  // =========================================================================
+  const crossIn = "2027-09-10";
+  const crossOut = "2027-09-13";
+  const crossRace = await Promise.all([
+    api("/api/reservations/holds", {
+      method: "POST",
+      jar: guestAJar,
+      body: { roomId: "601", checkInDate: crossIn, checkOutDate: crossOut, adults: 2, children: 0 },
+    }),
+    api("/api/reservations", {
+      method: "POST",
+      jar: guestBJar,
+      body: { roomId: "601", checkInDate: crossIn, checkOutDate: crossOut, adults: 2, children: 0, paymentMode: "pay_at_property_demo" },
+    }),
+    api("/api/reservations/holds", {
+      method: "POST",
+      jar: guestCJar,
+      body: { roomId: "601", checkInDate: crossIn, checkOutDate: crossOut, adults: 2, children: 0 },
+    }),
+  ]);
+  const crossStatuses = crossRace.map((r) => r.status).sort();
+  assert.deepEqual(
+    crossStatuses,
+    [201, 409, 409],
+    `Cross-table simultaneous hold + direct booking race must yield [201, 409, 409], got ${JSON.stringify(crossStatuses)}`,
+  );
+
+  // Verify modifying an existing booking onto another guest's active hold is blocked with 409
+  const holdForMod = await api("/api/reservations/holds", {
+    method: "POST",
+    jar: guestCJar,
+    body: { roomId: "602", checkInDate: "2027-09-20", checkOutDate: "2027-09-22", adults: 2, children: 0 },
+  });
+  assert.equal(holdForMod.status, 201);
+  const separateBooking = await api("/api/reservations", {
+    method: "POST",
+    jar: guestDJar,
+    body: { roomId: "602", checkInDate: "2027-09-25", checkOutDate: "2027-09-27", adults: 2, children: 0, paymentMode: "pay_at_property_demo" },
+  });
+  assert.equal(separateBooking.status, 201);
+  const overlapModify = await api(`/api/reservations/${separateBooking.json.reservation.id}`, {
+    method: "PATCH",
+    jar: guestDJar,
+    body: { checkInDate: "2027-09-20", checkOutDate: "2027-09-22", adults: 2, children: 0 },
+  });
+  assert.equal(overlapModify.status, 409, "Modifying reservation onto another guest's active hold must return 409");
+  console.log("  ✔ EXT-08: Cross-Table Simultaneous Hold vs. Booking [201,409,409] & Modification Overlap (409) passed");
+
+  // =========================================================================
+  // EXT-09: Late-Payment Handling After Hold Expiration (Auto-Reversal + Zero Double Booking)
+  // =========================================================================
+  const lateHoldRes = await api("/api/reservations/holds", {
+    method: "POST",
+    jar: guestAJar,
+    body: { roomId: "702", checkInDate: "2027-10-05", checkOutDate: "2027-10-07", adults: 2, children: 0 },
+  });
+  assert.equal(lateHoldRes.status, 201);
+  const lateHold = lateHoldRes.json.hold;
+
+  const lateInit = await api("/api/payments/initiate", {
+    method: "POST",
+    jar: guestAJar,
+    body: {
+      holdId: lateHold.id,
+      method: "safepay_sandbox_card",
+      idempotencyKey: `idem-late-${TAG}`,
+    },
+  });
+  assert.equal(lateInit.status, 201);
+  const lateTx = lateInit.json.transaction;
+
+  // Simulate hold expiration AND another guest booking the room before late webhook arrives
+  await db.query(`UPDATE reservation_holds SET expires_at = now() - interval '10 seconds' WHERE id = $1`, [lateHold.id]);
+  const competitorBook = await api("/api/reservations", {
+    method: "POST",
+    jar: guestBJar,
+    body: { roomId: "702", checkInDate: "2027-10-05", checkOutDate: "2027-10-07", adults: 2, children: 0, paymentMode: "pay_at_property_demo" },
+  });
+  assert.equal(competitorBook.status, 201, "Competitor must be able to book after hold expires");
+
+  // Now deliver a genuine HMAC-signed late payment.captured webhook for the expired hold!
+  const lateEventId = `evt-late-cap-${TAG}`;
+  const latePayload = JSON.stringify({
+    eventId: lateEventId,
+    providerReference: lateTx.providerReference,
+    eventType: "payment.captured",
+    reportedAmountMinor: lateTx.amountMinor,
+  });
+  const lateWebhookRes = await api("/api/payments/webhook", {
+    method: "POST",
+    headers: { "x-elaris-signature": signWebhook(latePayload) },
+    body: latePayload,
+  });
+  assert.equal(lateWebhookRes.status, 410, `Late payment webhook after hold expiry must return 410, got ${lateWebhookRes.status}: ${lateWebhookRes.text}`);
+  const { rows: [lateTxRow] } = await db.query(
+    `SELECT status, refunded_at, reservation_id FROM payment_transactions WHERE id = $1`,
+    [lateTx.id],
+  );
+  assert.equal(lateTxRow.status, "refunded", "Late payment must be automatically marked refunded in sandbox");
+  assert.ok(lateTxRow.refunded_at, "Late payment must stamp refunded_at");
+  assert.equal(lateTxRow.reservation_id, null, "Late payment must never create an overlapping reservation");
+  console.log("  ✔ EXT-09: Late-Payment After Hold Expiration (410 Gone, Auto-Refunded, Zero Double Booking) passed");
+
+  console.log("\nALL 9 PROJECT EXTREME INTEGRATION SUITES PASSED 100%!\n");
 } finally {
   await cleanup();
 }

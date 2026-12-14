@@ -96,6 +96,13 @@
   will-change: transform;
 }
 
+@media (max-width: 1023px) {
+  .elaris-ambient-motion {
+    animation: none !important;
+    will-change: auto;
+  }
+}
+
 .elaris-ambient-paused {
   animation-play-state: paused !important;
 }

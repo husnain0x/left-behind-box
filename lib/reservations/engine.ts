@@ -976,6 +976,26 @@ export async function modifyGuestReservation(params: {
       return { status: 400, error: `${existing.room_type_name} accommodates up to ${existing.max_occupancy} guests.` };
     }
 
+    // Lock the room row & expire stale holds so date modifications can never overlap another guest's active hold
+    await client.query(`SELECT id FROM rooms WHERE id = $1 FOR UPDATE`, [existing.room_id]);
+    await client.query(
+      `UPDATE reservation_holds SET status = 'expired', updated_at = now()
+       WHERE room_id = $1 AND status = 'active' AND expires_at <= now()`,
+      [existing.room_id],
+    );
+
+    const holdOverlap = await client.query(
+      `SELECT 1 FROM reservation_holds
+       WHERE room_id = $1 AND status = 'active' AND expires_at > now() AND guest_user_id <> $2
+         AND daterange(check_in_date, check_out_date, '[)') && daterange($3::date, $4::date, '[)')
+       LIMIT 1`,
+      [existing.room_id, params.guest.id, params.checkInDate, params.checkOutDate],
+    );
+    if (holdOverlap.rowCount) {
+      await client.query("ROLLBACK");
+      return { status: 409, error: "Another guest currently holds this room during the newly requested dates." };
+    }
+
     const blockCheck = await client.query(
       `SELECT 1 FROM room_blocks
        WHERE room_id = $1

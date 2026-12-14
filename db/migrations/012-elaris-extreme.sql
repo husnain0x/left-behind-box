@@ -363,3 +363,62 @@ ALTER TABLE guest_profiles
   ADD COLUMN IF NOT EXISTS marketing_opt_in boolean NOT NULL DEFAULT false,
   ADD COLUMN IF NOT EXISTS favorite_room_type_ids_json jsonb NOT NULL DEFAULT '[]'::jsonb,
   ADD COLUMN IF NOT EXISTS recently_viewed_slugs_json jsonb NOT NULL DEFAULT '[]'::jsonb;
+
+-- 9. Cross-Table Overlap Prevention Triggers (guarantees reservations <-> reservation_holds can NEVER overlap).
+CREATE OR REPLACE FUNCTION elaris_prevent_hold_over_reservation()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF NEW.status = 'active' AND NEW.expires_at > now() THEN
+    PERFORM 1 FROM rooms WHERE id = NEW.room_id FOR UPDATE;
+    IF EXISTS (
+      SELECT 1 FROM reservations r
+      WHERE r.room_id = NEW.room_id
+        AND r.status IN ('pending', 'confirmed', 'checked_in')
+        AND daterange(r.check_in_date, r.check_out_date, '[)') && daterange(NEW.check_in_date, NEW.check_out_date, '[)')
+    ) THEN
+      RAISE EXCEPTION 'Cannot place active hold overlapping an active reservation on room %', NEW.room_id
+        USING ERRCODE = '23P01';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_elaris_hold_no_reservation_overlap ON reservation_holds;
+CREATE TRIGGER trg_elaris_hold_no_reservation_overlap
+  BEFORE INSERT OR UPDATE ON reservation_holds
+  FOR EACH ROW
+  EXECUTE FUNCTION elaris_prevent_hold_over_reservation();
+
+CREATE OR REPLACE FUNCTION elaris_prevent_reservation_over_foreign_hold()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  IF NEW.status IN ('pending', 'confirmed', 'checked_in') THEN
+    PERFORM 1 FROM rooms WHERE id = NEW.room_id FOR UPDATE;
+    IF EXISTS (
+      SELECT 1 FROM reservation_holds h
+      WHERE h.room_id = NEW.room_id
+        AND h.status = 'active'
+        AND h.expires_at > now()
+        AND h.id IS DISTINCT FROM NEW.hold_id
+        AND h.guest_user_id <> NEW.guest_user_id
+        AND daterange(h.check_in_date, h.check_out_date, '[)') && daterange(NEW.check_in_date, NEW.check_out_date, '[)')
+    ) THEN
+      RAISE EXCEPTION 'Cannot confirm reservation overlapping another guest''s active hold on room %', NEW.room_id
+        USING ERRCODE = '23P01';
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_elaris_reservation_no_hold_overlap ON reservations;
+CREATE TRIGGER trg_elaris_reservation_no_hold_overlap
+  BEFORE INSERT OR UPDATE ON reservations
+  FOR EACH ROW
+  EXECUTE FUNCTION elaris_prevent_reservation_over_foreign_hold();
+

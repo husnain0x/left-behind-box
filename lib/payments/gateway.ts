@@ -463,6 +463,15 @@ export async function processVerifiedPaymentWebhook(params: {
       return { ok: false, status: 409, error: "Payment transaction has no linked reservation hold." };
     }
 
+    // Lock room row first (consistent lock order across holds, direct bookings, modifications, and payment webhooks)
+    const { rows: [holdMeta] } = await client.query<{ room_id: string }>(
+      `SELECT room_id FROM reservation_holds WHERE id = $1`,
+      [tx.hold_id],
+    );
+    if (holdMeta?.room_id) {
+      await client.query(`SELECT id FROM rooms WHERE id = $1 FOR UPDATE`, [holdMeta.room_id]);
+    }
+
     const { rows: [hold] } = await client.query<{
       id: string;
       guest_user_id: string;
@@ -490,13 +499,46 @@ export async function processVerifiedPaymentWebhook(params: {
       [tx.hold_id],
     );
 
+    // Late-payment protection: if hold expired or was already released, NEVER double-book; auto-reverse in sandbox!
     if (!hold || hold.status !== "active" || hold.expires_at <= new Date()) {
+      if (hold && hold.status === "active") {
+        await client.query(
+          `UPDATE reservation_holds SET status = 'expired', updated_at = now() WHERE id = $1`,
+          [hold.id],
+        );
+      }
       await client.query(
-        `UPDATE payment_transactions SET status = 'expired', failure_reason = 'Hold expired prior to capture', updated_at = now() WHERE id = $1`,
+        `UPDATE payment_transactions
+         SET status = 'refunded',
+             refunded_at = now(),
+             failure_reason = 'Late payment arrived after temporary hold expired — automatically reversed in sandbox',
+             updated_at = now()
+         WHERE id = $1`,
         [tx.id],
       );
+      await client.query(
+        `INSERT INTO payment_events (transaction_id, provider, provider_event_id, event_type, signature_verified, payload_redacted_json)
+         VALUES ($1, $2, $3, 'payment.auto_refunded_late_hold', true, $4::jsonb)
+         ON CONFLICT (provider_event_id) DO NOTHING`,
+        [
+          tx.id,
+          tx.provider,
+          `${params.eventId}:late-reversal`,
+          JSON.stringify({ reason: "hold_expired_prior_to_capture", holdId: tx.hold_id }),
+        ],
+      );
+      await client.query(
+        `INSERT INTO guest_notifications (guest_user_id, type, title, body, action_href)
+         VALUES ($1, 'reservation', 'Late Sandbox Payment Reversed — Hold Expired', 'Your temporary room hold expired before the payment confirmation arrived, so the sandbox payment was automatically reversed and no room was double-booked. Please choose an available suite to reserve again.', '/reserve')`,
+        [tx.guest_user_id],
+      );
       await client.query("COMMIT");
-      return { ok: false, status: 410, error: "Reservation hold expired before payment completed." };
+      return {
+        ok: false,
+        status: 410,
+        paymentStatus: "refunded",
+        error: "Reservation hold expired before late payment arrived. Sandbox payment was automatically reversed.",
+      };
     }
 
     const { rows: [guestRow] } = await client.query<{ name: string; email: string }>(

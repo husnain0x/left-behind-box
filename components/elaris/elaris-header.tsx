@@ -137,7 +137,7 @@ export function ElarisHeader({ guest }: { guest: NavGuest | null }) {
       <div
         className={`transition-all duration-300 ${
           solidHeader
-            ? "bg-[#0B0B0B]/95 backdrop-blur-md border-b border-[#D4AF37]/20 shadow-[0_12px_40px_rgba(0,0,0,0.58)]"
+            ? "bg-[#0B0B0B]/98 lg:bg-[#0B0B0B]/94 lg:backdrop-blur-md border-b border-[#D4AF37]/20 shadow-[0_12px_40px_rgba(0,0,0,0.58)]"
             : "bg-gradient-to-b from-[#080808]/90 via-[#080808]/55 to-transparent border-b border-transparent"
         }`}
       >
