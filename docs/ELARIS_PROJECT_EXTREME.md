@@ -64,28 +64,28 @@ Strictly additive and idempotent (verified 2/2 consecutive passes on `/neondb`; 
 
 ---
 
-## 6. Measured Automated, Cross-Browser & Lighthouse Results
+## 6. Measured Automated, Cross-Browser, Frame-Pacing & Live Production Results
 
 | Verification Suite | Measured Result |
 |---|---|
 | `npx tsc --noEmit`, `npm run lint`, `npm run build` | **0 errors, 0 warnings** (74 routes) |
 | `npm run test:all` (Left-Behind Box Unit & Failure Recovery) | **14/14 PASS** |
-| `npm run test:extreme` (Pricing, Offers, Calendar, 4-Way Hold Race `[201,409,409,409]`, Auto-Expiry, Payment Privacy `400`, Forged HMAC `401`, Amount Tamper `400`, Idempotency, Decline Retry, Capture Webhook, Signed Pass QR + `.ics` + Refund, Live Gemini `res-v2.0`) | **7/7 PASS** |
+| `npm run test:extreme` (Pricing, Offers, Calendar, 4-Way Hold Race `[201,409,409,409]`, Auto-Expiry, Payment Privacy `400`, Forged HMAC `401`, Amount Tamper `400`, Idempotency, Decline Retry, Capture Webhook, Signed Pass QR + `.ics` + Refund, Live Gemini `res-v2.0`, Cross-Table Hold/Booking/Modify Race `EXT-08`, Late-Payment Auto-Reversal `EXT-09`) | **9/9 PASS** |
 | `npm run test:reservations` (5-Way Booking Race, Check-In -> `guest_stays` -> Left-Behind Box Bridge) | **8/8 PASS** |
 | `npm run test:integration` (Left-Behind Box API, Auth, Tenant Isolation, AI Matching & Rate Limits) | **10/10 PASS** |
-| **Google Chrome E2E** (`320px`–`1920px`, `1366×768` laptop, full 6-step booking -> Digital Pass) | **PASS** — `0` console/page/network errors, `0px` horizontal overflow |
-| **Microsoft Edge E2E** (`1366×768` laptop & `360px` mobile across 8 routes) | **PASS** — `0` console/page errors, `0px` horizontal overflow |
-| **Lighthouse (`/`)** | Performance **96**, Accessibility **97**, Best Practices **100**, SEO **100** (`LCP 1.3s`, `CLS 0`) |
-| **Lighthouse (`/offers`)** | Performance **99**, Accessibility **96**, Best Practices **100**, SEO **100** (`LCP 0.6s`, `CLS 0`) |
-| **Lighthouse (`/reserve`)** | Performance **94**, Accessibility **97**, Best Practices **100**, SEO **100** (`LCP 0.8s`, `CLS 0.007`) |
+| **Live Production 4-Browser QA (`https://left-behind-box.vercel.app`)** — Chrome, Microsoft Edge, Firefox 162, WebKit 27.2 (Safari) across 8 routes + `1440px`, `1366×768`, `360px` | **PASS** — `0` console errors, `0` page errors, `0` bad responses, `0px` horizontal overflow across all 4 engines |
+| **Frame-Pacing & Mobile Typography Telemetry** | Laptop `1366×768`: **`55 FPS` avg, `17.4 ms` p95, `1` longTask**. Mobile `360px`: `h1=36px`, `h2=26.4px`, `body=16px`, `ctaH=45px`, `0px` overflow (4× CPU-throttled headless SwiftShader software raster improved `616.8 ms` -> `366.7 ms` p95 after removing mobile Ken Burns, mobile `backdrop-blur`, and mobile ScrollTrigger) |
+| **Live Production Lighthouse (`/`)** | Performance **94**, Accessibility **97**, Best Practices **100**, SEO **100** (`LCP 2.5s`, `CLS 0`) |
+| **Live Production Lighthouse (`/offers`)** | Performance **96**, Accessibility **96**, Best Practices **100**, SEO **100** (`LCP 1.1s`, `CLS 0`) |
+| **Live Production Lighthouse (`/reserve`)** | Performance **97**, Accessibility **97**, Best Practices **100**, SEO **100** (`LCP 1.2s`, `CLS 0.007`) |
 
 ---
 
-## 7. Rollback & Outstanding Approvals Before Production Promotion
+## 7. Production Deployment, Backup, Rollback & Commercial Governance
 
-1. **Production Untouched:** Live Production (`https://left-behind-box.vercel.app`, `dpl_23pLdGZNZKoY7zcEyMYRf7dymgLA`, database `/left_behind_box_classroom`) remains completely untouched while Project Extreme is reviewed on Vercel Preview.
-2. **Rollback Plan:** Because Migration `012-elaris-extreme.sql` is 100% additive, Production can always roll back in 1 click to `dpl_23pLdGZNZKoY7zcEyMYRf7dymgLA` (Élaris v1) or `dpl_GY7UivHp6vq9BbZcfwrFdcM1Z2HN` (original Left-Behind Box).
-3. **Business Approvals Required Before Activating Commercial Mode:**
-   - Approval to promote `feature/elaris-project-extreme` to Production (`main`) and apply additive Migration `012` to `/left_behind_box_classroom`.
-   - Approval of real commercial room rates, weekend policy, and promotional terms (currently clearly marked as PKR demonstration rates & demonstration offers).
-   - Approval and merchant onboarding credentials (`SAFEPAY_API_KEY`, `SAFEPAY_WEBHOOK_SECRET`, `SAFEPAY_LIVE_ENABLED=true`) before enabling any live monetary transactions.
+1. **Public Production Live:** Deployed publicly to https://left-behind-box.vercel.app (code promotion merge `834881c`, deployment `dpl_4Su9T2Bnc315mhhDXyqK8npXvnFC`) after verifying a 38-table logical production backup (`%LOCALAPPDATA%\LeftBehindBox\classroom\before-012-elaris-extreme-prod-verified.json`, `262 KB`) and 2/2 idempotent passes of additive Migration `012` on `/left_behind_box_classroom`.
+2. **Preserved Production Integrity:** `staff_users: 4 -> 4` (identical SHA-256 password hash fingerprint `c8b443e2c76e0894...`), `guest_stays: 8 -> 8`, `found_items: 18 -> 18`, `lost_reports: 10 -> 10`, `ai_match_runs: 2 -> 2`, `rooms: 11 -> 11`. Verified live production logins & RBAC for Housekeeping, Front Desk, and Manager, plus live Gemini inference on BOTH AI Engine #1 (`res-v2.0`, `5,499 ms`) and AI Engine #2 (Left-Behind Box, `LF-0006`, `1,174 ms`).
+3. **Rollback Plan:** Because Migration `012-elaris-extreme.sql` is 100% additive, Production can roll back in 1 click to `dpl_23pLdGZNZKoY7zcEyMYRf7dymgLA` (Élaris v1) or `dpl_GY7UivHp6vq9BbZcfwrFdcM1Z2HN` (original Left-Behind Box).
+4. **Commercial Governance (Sandbox & Demo Mode Active):**
+   - All rates (`PKR 42,000`–`PKR 215,000`) and all 7 promotional offers remain clearly labeled **Demonstration Mode**.
+   - All online checkout flows remain strictly in **Sandbox / Test Mode** (`SAFEPAY_LIVE_ENABLED=false`) until commercial pricing and merchant onboarding credentials are explicitly approved.

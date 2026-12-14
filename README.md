@@ -9,13 +9,13 @@
 
 ## Screenshots
 
-| Élaris Hotels Homepage (Desktop) | Rooms & Private Suites |
+| Élaris Hotels Homepage (Live Production) | Exclusive Offers & Guided Concierge |
 |---|---|
-| ![Élaris Homepage](docs/screenshots/elaris/live-prod-homepage-desktop.png) | ![Rooms Catalogue](docs/screenshots/elaris/rooms-catalogue.png) |
+| ![Élaris Homepage](docs/screenshots/extreme/live-prod-extreme-desktop-1440.png) | ![Exclusive Offers](docs/screenshots/extreme/live-prod-extreme-offers.png) |
 
-| Guest Portal & Bookings | Front Desk Reservations & Stay Bridge |
+| Digital Reservation Pass & Guest Portal | Front Desk Reservations & Stay Bridge |
 |---|---|
-| ![Guest Portal](docs/screenshots/elaris/guest-portal.png) | ![Staff Reservations](docs/screenshots/elaris/staff-reservations.png) |
+| ![Guest Dashboard Pass](docs/screenshots/extreme/guest-dashboard-pass.png) | ![Staff Reservations](docs/screenshots/elaris/staff-reservations.png) |
 
 | Left-Behind Box Dashboard | Lost-Item AI Matching |
 |---|---|
@@ -32,6 +32,7 @@
    - Front Desk check-in/checkout (`/reservations`) automatically creates verified `guest_stays` records that feed directly into Left-Behind Box evidence.
 
 Detailed technical documentation:
+- [docs/ELARIS_PROJECT_EXTREME.md](docs/ELARIS_PROJECT_EXTREME.md)
 - [docs/ELARIS_HOTELS_ARCHITECTURE_AND_EVALUATION.md](docs/ELARIS_HOTELS_ARCHITECTURE_AND_EVALUATION.md)
 - [docs/SYSTEM_DESIGN_AND_ARCHITECTURE.md](docs/SYSTEM_DESIGN_AND_ARCHITECTURE.md)
 - [docs/AI_PIPELINE_AND_EVALUATION.md](docs/AI_PIPELINE_AND_EVALUATION.md)
