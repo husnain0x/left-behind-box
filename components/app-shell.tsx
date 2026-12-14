@@ -7,6 +7,7 @@ import { SmoothScrollProvider } from "@/components/elaris/smooth-scroll";
 
 const LUXURY_PREFIXES = [
   "/rooms",
+  "/offers",
   "/facilities",
   "/reserve",
   "/about",
@@ -34,11 +35,16 @@ export function AppShell({ guest, staffShellHeader, staffShellFooter, children }
   const luxury = isLuxuryHotelRoute(pathname);
 
   if (luxury) {
-    const useSmooth = pathname === "/" || pathname.startsWith("/rooms") || pathname === "/facilities" || pathname === "/about";
+    const useSmooth =
+      pathname === "/" ||
+      pathname.startsWith("/rooms") ||
+      pathname === "/offers" ||
+      pathname === "/facilities" ||
+      pathname === "/about";
     const content = (
       <div className="elaris-shell flex min-h-screen flex-col">
         <ElarisHeader guest={guest} />
-        <main className={pathname === "/" ? "flex-1" : "flex-1 pt-[78px]"}>{children}</main>
+        <main className={pathname === "/" ? "flex-1" : "flex-1 pt-[96px] lg:pt-[106px]"}>{children}</main>
         <ElarisFooter />
       </div>
     );

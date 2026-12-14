@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore, type FormEvent } from "react";
-import { ArrowRight, CheckCircle2, Loader2 } from "lucide-react";
+import { ArrowRight, CheckCircle2, Eye, EyeOff, Loader2 } from "lucide-react";
 
 export function GuestLoginForm({ nextPath = "/guest" }: { nextPath?: string }) {
   const router = useRouter();
@@ -102,6 +102,19 @@ export function GuestLoginForm({ nextPath = "/guest" }: { nextPath?: string }) {
   );
 }
 
+function evaluatePasswordStrength(pw: string): { score: number; label: string; color: string } {
+  if (!pw) return { score: 0, label: "", color: "bg-white/10" };
+  let score = 0;
+  if (pw.length >= 8) score += 1;
+  if (pw.length >= 12) score += 1;
+  if (/[A-Za-z]/.test(pw) && /\d/.test(pw)) score += 1;
+  if (/[^A-Za-z0-9]/.test(pw) || (/[a-z]/.test(pw) && /[A-Z]/.test(pw))) score += 1;
+  if (score <= 1) return { score: 1, label: "Weak — add length & numbers", color: "bg-[#E26D5C]" };
+  if (score === 2) return { score: 2, label: "Fair — consider uppercase or symbols", color: "bg-amber-400" };
+  if (score === 3) return { score: 3, label: "Strong password", color: "bg-[#D4AF37]" };
+  return { score: 4, label: "Excellent password", color: "bg-[#5FB889]" };
+}
+
 export function GuestRegisterForm({ nextPath = "/guest" }: { nextPath?: string }) {
   const router = useRouter();
   const [name, setName] = useState("");
@@ -109,10 +122,13 @@ export function GuestRegisterForm({ nextPath = "/guest" }: { nextPath?: string }
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const strength = evaluatePasswordStrength(password);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -143,6 +159,7 @@ export function GuestRegisterForm({ nextPath = "/guest" }: { nextPath?: string }
           password,
           confirmPassword,
           termsAccepted,
+          marketingOptIn,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as {
@@ -226,17 +243,41 @@ export function GuestRegisterForm({ nextPath = "/guest" }: { nextPath?: string }
           <label htmlFor="guest-reg-password" className="block text-xs uppercase tracking-[0.16em] text-[#C9A96E] mb-1.5">
             Password
           </label>
-          <input
-            id="guest-reg-password"
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="elaris-input"
-          />
-          <p className="text-[0.7rem] text-[#A89F8E] mt-1">8+ chars, at least 1 letter &amp; 1 number.</p>
+          <div className="relative">
+            <input
+              id="guest-reg-password"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="elaris-input pr-11"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-[#A89F8E] hover:text-[#E8CF91]"
+            >
+              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
+          {password ? (
+            <div className="mt-2 space-y-1">
+              <div className="grid grid-cols-4 gap-1" aria-hidden="true">
+                {[1, 2, 3, 4].map((step) => (
+                  <span
+                    key={step}
+                    className={`h-1 rounded-full transition-colors ${step <= strength.score ? strength.color : "bg-white/10"}`}
+                  />
+                ))}
+              </div>
+              <p className="text-[0.68rem] text-[#A89F8E]">{strength.label}</p>
+            </div>
+          ) : (
+            <p className="text-[0.7rem] text-[#A89F8E] mt-1">8+ chars, at least 1 letter &amp; 1 number.</p>
+          )}
           {fieldErrors.password && <p className="text-xs text-[#F2B5AC] mt-1">{fieldErrors.password}</p>}
         </div>
         <div>
@@ -246,7 +287,7 @@ export function GuestRegisterForm({ nextPath = "/guest" }: { nextPath?: string }
           <input
             id="guest-reg-confirm"
             name="confirmPassword"
-            type="password"
+            type={showPassword ? "text" : "password"}
             autoComplete="new-password"
             required
             value={confirmPassword}
@@ -257,20 +298,35 @@ export function GuestRegisterForm({ nextPath = "/guest" }: { nextPath?: string }
         </div>
       </div>
 
-      <label className="flex items-start gap-2.5 text-xs text-[#D8D1C3] cursor-pointer pt-1">
-        <input
-          id="guest-reg-terms"
-          type="checkbox"
-          checked={termsAccepted}
-          onChange={(e) => setTermsAccepted(e.target.checked)}
-          className="accent-[#D4AF37] mt-0.5 h-4 w-4 shrink-0"
-        />
-        <span>
-          I agree to Élaris Hotels’{" "}
-          <Link href="/terms" className="text-[#E8CF91] underline">Terms &amp; Booking Policy</Link> and{" "}
-          <Link href="/privacy" className="text-[#E8CF91] underline">Privacy &amp; AI Policy</Link>.
-        </span>
-      </label>
+      <div className="space-y-2.5 pt-1">
+        <label className="flex items-start gap-2.5 text-xs text-[#D8D1C3] cursor-pointer">
+          <input
+            id="guest-reg-terms"
+            type="checkbox"
+            checked={termsAccepted}
+            onChange={(e) => setTermsAccepted(e.target.checked)}
+            className="accent-[#D4AF37] mt-0.5 h-4 w-4 shrink-0"
+          />
+          <span>
+            I agree to Élaris Hotels’{" "}
+            <Link href="/terms" className="text-[#E8CF91] underline">Terms &amp; Booking Policy</Link> and{" "}
+            <Link href="/privacy" className="text-[#E8CF91] underline">Privacy &amp; AI Policy</Link>. <strong className="text-[#E8CF91]">(Required)</strong>
+          </span>
+        </label>
+
+        <label className="flex items-start gap-2.5 text-xs text-[#A89F8E] cursor-pointer">
+          <input
+            id="guest-reg-marketing"
+            type="checkbox"
+            checked={marketingOptIn}
+            onChange={(e) => setMarketingOptIn(e.target.checked)}
+            className="accent-[#D4AF37] mt-0.5 h-4 w-4 shrink-0"
+          />
+          <span>
+            Keep me informed about seasonal Élaris stay offers and private invitations. (Optional)
+          </span>
+        </label>
+      </div>
 
       {error && (
         <p className="rounded border border-[#E26D5C]/50 bg-[#E26D5C]/10 px-3.5 py-2.5 text-xs text-[#F2B5AC]" role="alert">

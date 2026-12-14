@@ -3,7 +3,10 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { database, hasDatabaseCode } from "@/lib/database";
 import { sendElarisNotificationEmail } from "@/lib/elaris-email";
+import { formatMoney } from "@/lib/pricing/money";
+import { quoteStayPrice } from "@/lib/pricing/engine";
 import { nightsBetween } from "@/lib/reservation-validators";
+import { signReservationPassReference } from "@/lib/reservations/pass";
 import { siteOrigin } from "@/lib/site-origin";
 
 export interface RoomTypeRecord {
@@ -22,6 +25,9 @@ export interface RoomTypeRecord {
   heroImage: string;
   displayOrder: number;
   rateNotice: string;
+  currency: string;
+  weekdayNightlyMinor: number | null;
+  weekendNightlyMinor: number | null;
   totalRooms: number;
   reservableRooms: number;
   images: Array<{ imageUrl: string; altText: string; caption: string | null; sortOrder: number }>;
@@ -88,8 +94,18 @@ export interface ReservationRecord {
   children: number;
   specialRequests: string | null;
   status: "pending" | "confirmed" | "checked_in" | "checked_out" | "cancelled" | "expired" | "no_show";
-  paymentMode: "pay_at_property_demo" | "sandbox_card";
+  paymentMode: "pay_at_property_demo" | "sandbox_card" | "safepay_sandbox_card" | "safepay_sandbox_wallet" | "safepay_sandbox_raast";
   paymentStatus: string;
+  currency?: string;
+  totalMinor?: number | null;
+  roomSubtotalMinor?: number | null;
+  discountMinor?: number | null;
+  taxMinor?: number | null;
+  serviceChargeMinor?: number | null;
+  appliedPromotionCode?: string | null;
+  appliedPromotionName?: string | null;
+  passSignature?: string | null;
+  maskedPaymentLabel?: string | null;
   stayId: string | null;
   aiRunId: string | null;
   checkedInAt: string | null;
@@ -181,6 +197,9 @@ export async function listRoomTypesWithGallery(): Promise<RoomTypeRecord[]> {
       hero_image: string;
       display_order: number;
       rate_notice: string;
+      currency: string | null;
+      weekday_nightly_minor: string | number | null;
+      weekend_nightly_minor: string | number | null;
       total_rooms: number;
       reservable_rooms: number;
     }>(`
@@ -188,11 +207,13 @@ export async function listRoomTypesWithGallery(): Promise<RoomTypeRecord[]> {
              rt.max_adults, rt.max_children, rt.max_occupancy, rt.size_sqm,
              rt.amenities_json, rt.accessibility_features_json, rt.hero_image,
              rt.display_order, rt.rate_notice,
+             rr.currency, rr.weekday_nightly_minor, rr.weekend_nightly_minor,
              count(r.id)::int AS total_rooms,
              count(r.id) FILTER (WHERE r.operational_status = 'available' AND r.is_reservable)::int AS reservable_rooms
       FROM room_types rt
       LEFT JOIN rooms r ON r.room_type_id = rt.id
-      GROUP BY rt.id
+      LEFT JOIN room_rates rr ON rr.room_type_id = rt.id AND rr.rate_plan_id = 'flexible-standard' AND rr.is_active = true
+      GROUP BY rt.id, rr.currency, rr.weekday_nightly_minor, rr.weekend_nightly_minor
       ORDER BY rt.display_order ASC, rt.name ASC
     `),
     db.query<{
@@ -236,6 +257,9 @@ export async function listRoomTypesWithGallery(): Promise<RoomTypeRecord[]> {
     heroImage: row.hero_image,
     displayOrder: row.display_order,
     rateNotice: row.rate_notice,
+    currency: row.currency ?? "PKR",
+    weekdayNightlyMinor: row.weekday_nightly_minor !== null ? Number(row.weekday_nightly_minor) : null,
+    weekendNightlyMinor: row.weekend_nightly_minor !== null ? Number(row.weekend_nightly_minor) : null,
     totalRooms: row.total_rooms,
     reservableRooms: row.reservable_rooms,
     images: byType.get(row.id) ?? [{ imageUrl: row.hero_image, altText: row.name, caption: row.subtitle, sortOrder: 1 }],
@@ -290,8 +314,12 @@ export async function searchAvailableRooms(params: {
   quietPreferred?: boolean;
   accessibleRequired?: boolean;
   highFloorPreferred?: boolean;
+  excludeHoldForGuestId?: string | null;
 }): Promise<AvailableRoomCandidate[]> {
   await expireStalePendingReservations();
+  await database()
+    .query(`UPDATE reservation_holds SET status = 'expired', updated_at = now() WHERE status = 'active' AND expires_at <= now()`)
+    .catch(() => {});
   const children = params.children ?? 0;
   const totalGuests = params.adults + children;
 
@@ -348,6 +376,14 @@ export async function searchAvailableRooms(params: {
          WHERE blk.room_id = r.id
            AND daterange(blk.start_date, blk.end_date, '[)') && daterange($1::date, $2::date, '[)')
        )
+       AND NOT EXISTS (
+         SELECT 1 FROM reservation_holds hld
+         WHERE hld.room_id = r.id
+           AND hld.status = 'active'
+           AND hld.expires_at > now()
+           AND ($10::text IS NULL OR hld.guest_user_id <> $10)
+           AND daterange(hld.check_in_date, hld.check_out_date, '[)') && daterange($1::date, $2::date, '[)')
+       )
      ORDER BY
        CASE WHEN $8::boolean IS TRUE AND r.is_quiet_zone THEN 0 ELSE 1 END,
        CASE WHEN $9::boolean IS TRUE THEN -r.floor ELSE rt.display_order END,
@@ -364,6 +400,7 @@ export async function searchAvailableRooms(params: {
       Boolean(params.accessibleRequired),
       Boolean(params.quietPreferred),
       Boolean(params.highFloorPreferred),
+      params.excludeHoldForGuestId ?? null,
     ],
   );
 
@@ -464,9 +501,14 @@ export async function createReservationAtomic(params: {
   children: number;
   specialRequests?: string | null;
   aiRunId?: string | null;
-  paymentMode?: "pay_at_property_demo" | "sandbox_card";
+  promotionCode?: string | null;
+  holdId?: string | null;
+  paymentMode?: ReservationRecord["paymentMode"];
 }): Promise<{ reservation?: ReservationRecord; error?: string; status: number }> {
   await expireStalePendingReservations();
+  await database()
+    .query(`UPDATE reservation_holds SET status = 'expired', updated_at = now() WHERE status = 'active' AND expires_at <= now()`)
+    .catch(() => {});
   const today = await getHotelTodayIso();
   if (params.checkInDate < today) {
     return { status: 400, error: "Check-in date cannot be in the past." };
@@ -542,9 +584,34 @@ export async function createReservationAtomic(params: {
       return { status: 409, error: `${room.label} has a scheduled maintenance block during those dates.` };
     }
 
+    // Check active holds by other guests
+    const otherHold = await client.query(
+      `SELECT 1 FROM reservation_holds
+       WHERE room_id = $1 AND status = 'active' AND expires_at > now() AND guest_user_id <> $2
+         AND daterange(check_in_date, check_out_date, '[)') && daterange($3::date, $4::date, '[)')
+       LIMIT 1`,
+      [room.id, params.guest.id, params.checkInDate, params.checkOutDate],
+    );
+    if (otherHold.rowCount) {
+      await client.query("ROLLBACK");
+      return { status: 409, error: `${room.label} is temporarily held by another guest during checkout.` };
+    }
+
     const bookingReference = generateBookingReference(params.checkInDate);
     const paymentMode = params.paymentMode ?? "pay_at_property_demo";
-    const paymentStatus = paymentMode === "sandbox_card" ? "authorized_demo" : "not_required";
+    const paymentStatus =
+      paymentMode === "pay_at_property_demo" ? "not_required" : "authorized_demo";
+
+    // Compute authoritative server-side price snapshot (never trusting client totals!)
+    const priceQuote = await quoteStayPrice({
+      roomTypeId: room.room_type_id,
+      checkInDate: params.checkInDate,
+      checkOutDate: params.checkOutDate,
+      guestUserId: params.guest.id,
+      promotionCodeOrId: params.promotionCode ?? null,
+      paymentMethod: paymentMode,
+      todayIso: today,
+    }).catch(() => null);
 
     const { rows: [inserted] } = await client.query<{
       id: string;
@@ -554,9 +621,10 @@ export async function createReservationAtomic(params: {
       `INSERT INTO reservations (
          booking_reference, guest_user_id, room_id, room_type_id,
          check_in_date, check_out_date, adults, children, special_requests,
-         status, payment_mode, payment_status, ai_run_id
+         status, payment_mode, payment_status, ai_run_id,
+         promotion_id, total_minor, currency, hold_id
        )
-       VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, $8, $9, 'confirmed', $10, $11, $12)
+       VALUES ($1, $2, $3, $4, $5::date, $6::date, $7, $8, $9, 'confirmed', $10, $11, $12, $13, $14, $15, $16)
        RETURNING id, booking_reference, created_at`,
       [
         bookingReference,
@@ -571,8 +639,55 @@ export async function createReservationAtomic(params: {
         paymentMode,
         paymentStatus,
         params.aiRunId ?? null,
+        priceQuote?.appliedPromotion?.id ?? null,
+        priceQuote?.totalMinor ?? null,
+        priceQuote?.currency ?? "PKR",
+        params.holdId ?? null,
       ],
     );
+
+    const passSignature = signReservationPassReference(inserted.booking_reference, inserted.id);
+    await client.query(`UPDATE reservations SET pass_signature = $2 WHERE id = $1`, [inserted.id, passSignature]);
+
+    if (priceQuote) {
+      await client.query(
+        `INSERT INTO booking_price_snapshots (
+           reservation_id, currency, nights, nightly_breakdown_json,
+           room_subtotal_minor, discount_minor, applied_promotion_id, applied_promotion_code,
+           tax_minor, service_charge_minor, total_minor, is_demonstration_rate
+         ) VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9, $10, $11, $12)`,
+        [
+          inserted.id,
+          priceQuote.currency,
+          priceQuote.nights,
+          JSON.stringify(priceQuote.nightlyBreakdown),
+          priceQuote.roomSubtotalMinor,
+          priceQuote.discountMinor,
+          priceQuote.appliedPromotion?.id ?? null,
+          priceQuote.appliedPromotion?.code ?? null,
+          priceQuote.taxMinor,
+          priceQuote.serviceChargeMinor,
+          priceQuote.totalMinor,
+          priceQuote.isDemonstrationRate,
+        ],
+      );
+      if (priceQuote.appliedPromotion && priceQuote.discountMinor > 0) {
+        await client.query(
+          `INSERT INTO promotion_redemptions (promotion_id, guest_user_id, reservation_id, discount_minor, status)
+           VALUES ($1, $2, $3, $4, 'applied')
+           ON CONFLICT (reservation_id) DO NOTHING`,
+          [priceQuote.appliedPromotion.id, params.guest.id, inserted.id, priceQuote.discountMinor],
+        );
+      }
+    }
+
+    if (params.holdId) {
+      await client.query(
+        `UPDATE reservation_holds SET status = 'converted', converted_reservation_id = $2, updated_at = now()
+         WHERE id = $1 AND guest_user_id = $3 AND status = 'active'`,
+        [params.holdId, inserted.id, params.guest.id],
+      );
+    }
 
     await client.query(
       `INSERT INTO reservation_status_history (
@@ -612,6 +727,8 @@ export async function createReservationAtomic(params: {
         `Check-in: ${params.checkInDate} (from 14:00)`,
         `Checkout: ${params.checkOutDate} (by 11:00)`,
         `Occupancy: ${params.adults} adult(s), ${params.children} child(ren)`,
+        ...(priceQuote ? [`Demonstration Total: ${formatMoney(priceQuote.totalMinor, priceQuote.currency)}`] : []),
+        ...(priceQuote?.appliedPromotion ? [`Applied Offer: ${priceQuote.appliedPromotion.name} (${priceQuote.appliedPromotion.code})`] : []),
         `Payment mode: Demonstration / Pay at Property (no real online charge)`,
       ],
       ctaLabel: baseUrl ? "View My Bookings" : undefined,
@@ -646,6 +763,16 @@ export async function createReservationAtomic(params: {
         status: "confirmed",
         paymentMode,
         paymentStatus,
+        currency: priceQuote?.currency ?? "PKR",
+        totalMinor: priceQuote?.totalMinor ?? null,
+        roomSubtotalMinor: priceQuote?.roomSubtotalMinor ?? null,
+        discountMinor: priceQuote?.discountMinor ?? 0,
+        taxMinor: priceQuote?.taxMinor ?? 0,
+        serviceChargeMinor: priceQuote?.serviceChargeMinor ?? 0,
+        appliedPromotionCode: priceQuote?.appliedPromotion?.code ?? null,
+        appliedPromotionName: priceQuote?.appliedPromotion?.name ?? null,
+        passSignature,
+        maskedPaymentLabel: paymentMode === "pay_at_property_demo" ? "Pay at Property (Demo)" : "Sandbox Checkout",
         stayId: null,
         aiRunId: params.aiRunId ?? null,
         checkedInAt: null,
@@ -696,6 +823,16 @@ export async function listReservationsForGuest(guestUserId: string): Promise<Res
     status: ReservationRecord["status"];
     payment_mode: ReservationRecord["paymentMode"];
     payment_status: string;
+    currency: string | null;
+    total_minor: string | number | null;
+    room_subtotal_minor: string | number | null;
+    discount_minor: string | number | null;
+    tax_minor: string | number | null;
+    service_charge_minor: string | number | null;
+    applied_promotion_code: string | null;
+    applied_promotion_name: string | null;
+    pass_signature: string | null;
+    masked_payment_label: string | null;
     stay_id: string | null;
     ai_run_id: string | null;
     checked_in_at: Date | null;
@@ -712,7 +849,14 @@ export async function listReservationsForGuest(guestUserId: string): Promise<Res
             to_char(res.check_in_date, 'YYYY-MM-DD') AS check_in_date,
             to_char(res.check_out_date, 'YYYY-MM-DD') AS check_out_date,
             res.adults, res.children, res.special_requests, res.status,
-            res.payment_mode, res.payment_status, res.stay_id, res.ai_run_id,
+            res.payment_mode, res.payment_status, res.currency,
+            COALESCE(bps.total_minor, res.total_minor) AS total_minor,
+            bps.room_subtotal_minor, bps.discount_minor, bps.tax_minor, bps.service_charge_minor,
+            bps.applied_promotion_code,
+            promo.name AS applied_promotion_name,
+            res.pass_signature,
+            pt.masked_label AS masked_payment_label,
+            res.stay_id, res.ai_run_id,
             res.checked_in_at, res.checked_out_at, res.cancelled_at, res.cancellation_reason,
             res.created_at
      FROM reservations res
@@ -720,6 +864,13 @@ export async function listReservationsForGuest(guestUserId: string): Promise<Res
      LEFT JOIN guest_profiles gp ON gp.guest_user_id = gu.id
      JOIN rooms r ON r.id = res.room_id
      JOIN room_types rt ON rt.id = res.room_type_id
+     LEFT JOIN booking_price_snapshots bps ON bps.reservation_id = res.id
+     LEFT JOIN promotions promo ON promo.id = COALESCE(bps.applied_promotion_id, res.promotion_id)
+     LEFT JOIN LATERAL (
+       SELECT masked_label FROM payment_transactions
+       WHERE reservation_id = res.id
+       ORDER BY created_at DESC LIMIT 1
+     ) pt ON true
      WHERE res.guest_user_id = $1
      ORDER BY res.check_in_date DESC, res.created_at DESC`,
     [guestUserId],
@@ -751,6 +902,16 @@ export async function listReservationsForGuest(guestUserId: string): Promise<Res
     status: row.status,
     paymentMode: row.payment_mode,
     paymentStatus: row.payment_status,
+    currency: row.currency ?? "PKR",
+    totalMinor: row.total_minor !== null ? Number(row.total_minor) : null,
+    roomSubtotalMinor: row.room_subtotal_minor !== null ? Number(row.room_subtotal_minor) : null,
+    discountMinor: row.discount_minor !== null ? Number(row.discount_minor) : 0,
+    taxMinor: row.tax_minor !== null ? Number(row.tax_minor) : 0,
+    serviceChargeMinor: row.service_charge_minor !== null ? Number(row.service_charge_minor) : 0,
+    appliedPromotionCode: row.applied_promotion_code ?? null,
+    appliedPromotionName: row.applied_promotion_name ?? null,
+    passSignature: row.pass_signature ?? signReservationPassReference(row.booking_reference, row.id),
+    maskedPaymentLabel: row.masked_payment_label ?? null,
     stayId: row.stay_id,
     aiRunId: row.ai_run_id,
     checkedInAt: row.checked_in_at?.toISOString() ?? null,
@@ -813,6 +974,26 @@ export async function modifyGuestReservation(params: {
     ) {
       await client.query("ROLLBACK");
       return { status: 400, error: `${existing.room_type_name} accommodates up to ${existing.max_occupancy} guests.` };
+    }
+
+    // Lock the room row & expire stale holds so date modifications can never overlap another guest's active hold
+    await client.query(`SELECT id FROM rooms WHERE id = $1 FOR UPDATE`, [existing.room_id]);
+    await client.query(
+      `UPDATE reservation_holds SET status = 'expired', updated_at = now()
+       WHERE room_id = $1 AND status = 'active' AND expires_at <= now()`,
+      [existing.room_id],
+    );
+
+    const holdOverlap = await client.query(
+      `SELECT 1 FROM reservation_holds
+       WHERE room_id = $1 AND status = 'active' AND expires_at > now() AND guest_user_id <> $2
+         AND daterange(check_in_date, check_out_date, '[)') && daterange($3::date, $4::date, '[)')
+       LIMIT 1`,
+      [existing.room_id, params.guest.id, params.checkInDate, params.checkOutDate],
+    );
+    if (holdOverlap.rowCount) {
+      await client.query("ROLLBACK");
+      return { status: 409, error: "Another guest currently holds this room during the newly requested dates." };
     }
 
     const blockCheck = await client.query(
@@ -908,13 +1089,27 @@ export async function cancelGuestReservation(params: {
       return { status: 409, error: `Cannot cancel a reservation with status "${existing.status}".` };
     }
 
-    const nextPayStatus = existing.payment_status === "authorized_demo" ? "refunded_demo" : existing.payment_status;
+    const nextPayStatus =
+      existing.payment_status === "authorized_demo" || existing.payment_status === "captured_demo"
+        ? "refunded_demo"
+        : existing.payment_status;
     await client.query(
       `UPDATE reservations
        SET status = 'cancelled', cancelled_at = now(), cancellation_reason = $2,
            payment_status = $3, updated_at = now()
        WHERE id = $1`,
       [existing.id, params.reason?.trim() || "Cancelled by guest", nextPayStatus],
+    );
+
+    // Release any applied promotion redemption & mark captured sandbox payment refunded
+    await client.query(
+      `UPDATE promotion_redemptions SET status = 'released' WHERE reservation_id = $1 AND status = 'applied'`,
+      [existing.id],
+    );
+    await client.query(
+      `UPDATE payment_transactions SET status = 'refunded', refunded_at = now(), updated_at = now()
+       WHERE reservation_id = $1 AND status = 'captured'`,
+      [existing.id],
     );
 
     await client.query(

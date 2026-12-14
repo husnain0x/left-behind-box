@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: firstZodError(parsed.error), fieldErrors }, { status: 400 });
   }
 
-  const { name, email, password, phone } = parsed.data;
+  const { name, email, password, phone, marketingOptIn } = parsed.data;
   const db = database();
   const existing = await db.query<{ id: string }>("SELECT id FROM guest_users WHERE lower(email) = lower($1) LIMIT 1", [email]);
   if (existing.rowCount) {
@@ -63,13 +63,13 @@ export async function POST(request: Request) {
       [randomUUID(), guestId, passwordHash],
     );
     await client.query(
-      `INSERT INTO guest_profiles (guest_user_id, phone, terms_accepted_at)
-       VALUES ($1, $2, now())`,
-      [guestId, phone?.trim() || null],
+      `INSERT INTO guest_profiles (guest_user_id, phone, terms_accepted_at, marketing_opt_in)
+       VALUES ($1, $2, now(), $3)`,
+      [guestId, phone?.trim() || null, Boolean(marketingOptIn)],
     );
     await client.query(
       `INSERT INTO guest_notifications (guest_user_id, type, title, body, action_href)
-       VALUES ($1, 'account', 'Welcome to Élaris Hotels', 'Your private Élaris guest profile is ready. Explore suites, try our AI Reservation Assistant, or manage stays anytime.', '/reserve')`,
+       VALUES ($1, 'account', 'Welcome to Élaris Hotels — WELCOME10 Ready', 'Your private Élaris guest profile is ready. Enjoy 10% off your first eligible demonstration stay with offer code WELCOME10.', '/offers')`,
       [guestId],
     );
     await client.query("COMMIT");

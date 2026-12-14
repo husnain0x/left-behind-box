@@ -23,6 +23,7 @@ export function ElarisFooter() {
             <ul className="space-y-2 text-sm">
               <li><Link href="/" className="hover:text-[#E8CF91] transition-colors">Home</Link></li>
               <li><Link href="/rooms" className="hover:text-[#E8CF91] transition-colors">Rooms &amp; Suites</Link></li>
+              <li><Link href="/offers" className="hover:text-[#E8CF91] transition-colors">Exclusive Offers</Link></li>
               <li><Link href="/facilities" className="hover:text-[#E8CF91] transition-colors">Facilities</Link></li>
               <li><Link href="/reserve" className="hover:text-[#E8CF91] transition-colors">AI Reservation</Link></li>
               <li><Link href="/about" className="hover:text-[#E8CF91] transition-colors">About Élaris</Link></li>

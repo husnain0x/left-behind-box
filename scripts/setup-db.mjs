@@ -18,7 +18,7 @@ async function setup() {
 
   let client;
   try {
-    const [schema, seed, staffMigration, photoMigration, claimMigration, reviewMigration, custodyMigration, reportsMigration, workflowMigration, flagMigration, aiMigration, elarisMigration] = await Promise.all([
+    const [schema, seed, staffMigration, photoMigration, claimMigration, reviewMigration, custodyMigration, reportsMigration, workflowMigration, flagMigration, aiMigration, elarisMigration, extremeMigration] = await Promise.all([
       readFile(new URL("../db/schema.sql", import.meta.url), "utf8"),
       readFile(new URL("../db/seed.sql", import.meta.url), "utf8"),
       readFile(new URL("../db/migrations/003a-staff-auth.sql", import.meta.url), "utf8"),
@@ -31,6 +31,7 @@ async function setup() {
       readFile(new URL("../db/migrations/009-release-flags.sql", import.meta.url), "utf8"),
       readFile(new URL("../db/migrations/010-workspaces-and-ai.sql", import.meta.url), "utf8"),
       readFile(new URL("../db/migrations/011-elaris-hotels.sql", import.meta.url), "utf8"),
+      readFile(new URL("../db/migrations/012-elaris-extreme.sql", import.meta.url), "utf8"),
     ]);
     client = new pg.Client({ connectionString, connectionTimeoutMillis: 10000, enableChannelBinding: true });
     await client.connect();
@@ -47,8 +48,9 @@ async function setup() {
     await client.query(flagMigration);
     await client.query(aiMigration);
     await client.query(elarisMigration);
+    await client.query(extremeMigration);
     await client.query("COMMIT");
-    console.log("Database is ready. Demo rooms, stays, staff tables, photo fields, claims, reports, AI matching, and Élaris Hotels tables are present.");
+    console.log("Database is ready. Demo rooms, stays, staff tables, photo fields, claims, reports, AI matching, Élaris Hotels, and Project Extreme tables are present.");
   } catch (error) {
     if (error?.code === "42501") {
       console.error("The database role needs permission to create tables and enable btree_gist.");

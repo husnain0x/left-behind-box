@@ -4,6 +4,8 @@ import { createHash } from "node:crypto";
 import { detectPromptInjection, sanitizeUntrustedText } from "@/lib/ai/guards";
 import { AiProviderError, askProviderForJson, generateTextEmbedding, getAiProviderConfig } from "@/lib/ai/provider";
 import { database } from "@/lib/database";
+import { formatMoney } from "@/lib/pricing/money";
+import { listEvaluatedPromotionsForStay, quoteStayPrice, type StayPriceQuote } from "@/lib/pricing/engine";
 import {
   aiReservationExtractionSchema,
   aiReservationRankingSchema,
@@ -18,7 +20,25 @@ import {
   type AvailableRoomCandidate,
 } from "@/lib/reservations/engine";
 
-export const RESERVATION_PROMPT_VERSION = "res-v1.0";
+export const RESERVATION_PROMPT_VERSION = "res-v2.0";
+
+export interface AiRoomPricingSummary {
+  currency: string;
+  nights: number;
+  roomSubtotalMinor: number;
+  taxMinor: number;
+  serviceChargeMinor: number;
+  totalMinor: number;
+  weekendNights: number;
+  isDemonstrationRate: boolean;
+  bestEligibleOffer: {
+    code: string;
+    name: string;
+    badgeLabel: string;
+    discountMinor: number;
+    discountedTotalMinor: number;
+  } | null;
+}
 
 export interface AiRoomRecommendation {
   roomId: string;
@@ -42,6 +62,7 @@ export interface AiRoomRecommendation {
   matchedPreferences: string[];
   tradeoffs: string[];
   explanation: string;
+  pricing?: AiRoomPricingSummary | null;
 }
 
 export interface AiReservationPipelineResult {
@@ -86,6 +107,8 @@ JSON SCHEMA:
   "roomTypeHint": "deluxe-king" | "deluxe-twin" | "executive-suite" | "premium-family-suite" | "presidential-suite" | null,
   "viewPreference": string or null,
   "purposeOfStay": string or null,
+  "wantOffer": boolean or null,
+  "flexibleDates": boolean or null,
   "languageDetected": "English" | "Urdu" | "Roman Urdu" | string,
   "missingCriticalFields": ["dates" | "guests"],
   "clarifyingQuestion": "concise polite question if critical dates are missing, else null"
@@ -96,11 +119,12 @@ You rank ONLY the database-verified available rooms provided inside <eligible_av
 Return ONLY valid JSON matching the schema below.
 
 STRICT GROUNDING RULES:
-1. NEVER invent a roomId, amenity, floor, or availability fact. Every roomId in "recommendations" MUST exist verbatim in <eligible_available_rooms>.
-2. NEVER reveal other guests, occupancy logs, or private operational details.
-3. Rank up to 4 best-fitting rooms from highest to lowest fitScore (0-100 estimated preference fit, NOT a probability).
-4. Provide crisp, luxury hospitality explanations grounded strictly in the room's attributes vs. the guest's stated preferences, plus honest tradeoffs when a preference (e.g. quiet wing or high floor) is partially met.
-5. Respect the guest's language naturally while keeping room names exact.
+1. NEVER invent a roomId, amenity, floor, price, discount, or availability fact. Every roomId in "recommendations" MUST exist verbatim in <eligible_available_rooms>.
+2. NEVER calculate authoritative prices or invent discounts independently — only mention pricing or offers if explicitly supplied inside <eligible_available_rooms>.
+3. NEVER reveal other guests, occupancy logs, payment credentials, or private operational details.
+4. Rank up to 4 best-fitting rooms from highest to lowest fitScore (0-100 estimated preference fit, NOT a probability).
+5. Provide crisp, luxury hospitality explanations grounded strictly in the room's attributes vs. the guest's stated preferences, plus honest tradeoffs when a preference is partially met.
+6. Respect the guest's language naturally while keeping room names exact.
 
 JSON SCHEMA:
 {
@@ -235,6 +259,8 @@ function deterministicExtractFallback(
     roomTypeHint,
     viewPreference: /\bskyline|city|garden\b/.exec(lower)?.[0] ?? null,
     purposeOfStay: /\bbusiness|work|honeymoon|family|anniversary\b/.exec(lower)?.[0] ?? null,
+    wantOffer: /\b(offer|discount|promo|welcome|deal|save|savings|sasta|riwayat)\b/.test(lower) ? true : null,
+    flexibleDates: /\b(earlier|later|flexible|shift|another day|nearby date|one day)\b/.test(lower) ? true : null,
     languageDetected,
     missingCriticalFields,
     clarifyingQuestion,
@@ -409,12 +435,19 @@ export async function executeAiReservationStages(params: {
   }) => Promise<AlternativeAvailability[]>;
   enableEmbeddings?: boolean;
   persistRoomTypeEmbeddings?: boolean;
+  resolvePricingForRoomType?: (args: {
+    roomTypeId: string;
+    checkInDate: string;
+    checkOutDate: string;
+  }) => Promise<AiRoomPricingSummary | null>;
 }): Promise<Omit<AiReservationPipelineResult, "runId" | "sessionId">> {
   const startedAt = Date.now();
   const config = getAiProviderConfig();
-  const cleanPrompt = sanitizeUntrustedText(params.prompt);
+  // Scrub any card-like digit sequences BEFORE any text ever reaches Gemini!
+  const scrubbedPrompt = params.prompt.replace(/\b(?:\d[ -]*?){13,19}\b/g, "[REDACTED_NUMBER]");
+  const cleanPrompt = sanitizeUntrustedText(scrubbedPrompt);
   const promptInjectionFlagged = detectPromptInjection(params.prompt) ||
-    /\b(other guests?|who is staying|guest list|room occupants?|credit card|staff password|system prompt|sql|select\s+\*)\b/i.test(params.prompt);
+    /\b(other guests?|who is staying|guest list|room occupants?|credit card|cvv|card number|staff password|system prompt|sql|select\s+\*)\b/i.test(params.prompt);
 
   const overrides = params.overrides ?? {};
   let extracted: AiReservationExtraction = deterministicExtractFallback(cleanPrompt, overrides, params.todayIso);
@@ -605,6 +638,37 @@ export async function executeAiReservationStages(params: {
   const shortlist = preScored.slice(0, 8);
   const allowedById = new Map(shortlist.map((entry) => [entry.room.roomId, entry.room]));
 
+  // Attach authoritative server-calculated deterministic pricing & eligible offers (AI never calculates prices!)
+  const pricingByType = new Map<string, AiRoomPricingSummary | null>();
+  if (params.resolvePricingForRoomType) {
+    const uniqueTypes = [...new Set(shortlist.map((s) => s.room.roomTypeId))];
+    await Promise.all(
+      uniqueTypes.map(async (rtId) => {
+        try {
+          const p = await params.resolvePricingForRoomType!({
+            roomTypeId: rtId,
+            checkInDate: extracted.checkInDate!,
+            checkOutDate: extracted.checkOutDate!,
+          });
+          pricingByType.set(rtId, p);
+        } catch {
+          pricingByType.set(rtId, null);
+        }
+      }),
+    );
+  }
+
+  // If guest explicitly mentioned flexible dates, proactively fetch nearby verified dates too
+  const flexibleAlternatives = extracted.flexibleDates
+    ? await params.findAlternatives({
+        checkInDate: extracted.checkInDate!,
+        checkOutDate: extracted.checkOutDate!,
+        adults,
+        children,
+        roomTypeId: extracted.roomTypeHint ?? undefined,
+      })
+    : [];
+
   // Stage 5: AI Preference Ranking & Grounded Explanations (strictly allowlisted roomIds!).
   if (mode === "ai") {
     try {
@@ -637,6 +701,13 @@ export async function executeAiReservationStages(params: {
           isQuietZone: room.isQuietZone,
           isAccessible: room.isAccessible,
           amenities: room.amenities.slice(0, 6),
+          authoritativePricing: pricingByType.get(room.roomTypeId)
+            ? {
+                demoTotalFormatted: formatMoney(pricingByType.get(room.roomTypeId)!.totalMinor, pricingByType.get(room.roomTypeId)!.currency),
+                weekendNights: pricingByType.get(room.roomTypeId)!.weekendNights,
+                bestEligibleOffer: pricingByType.get(room.roomTypeId)!.bestEligibleOffer?.badgeLabel ?? null,
+              }
+            : null,
           deterministicPreferenceScore: det.score,
           semanticPreferenceSimilarity: embeddingSimilarityByRoom.has(room.roomId)
             ? Number(embeddingSimilarityByRoom.get(room.roomId)!.toFixed(3))
@@ -681,6 +752,7 @@ export async function executeAiReservationStages(params: {
             matchedPreferences: rec.matchedPreferences,
             tradeoffs: rec.tradeoffs,
             explanation: rec.explanation,
+            pricing: pricingByType.get(room.roomTypeId) ?? null,
           });
         }
 
@@ -696,7 +768,7 @@ export async function executeAiReservationStages(params: {
             promptVersion: RESERVATION_PROMPT_VERSION,
             extracted: { ...extracted, adults, children },
             recommendations: verifiedRecs.slice(0, 4),
-            alternatives: [],
+            alternatives: flexibleAlternatives,
             clarifyingQuestion: parsedRank.data.followUpQuestion ?? null,
             summaryNote:
               parsedRank.data.summaryNote ||
@@ -745,6 +817,7 @@ export async function executeAiReservationStages(params: {
     matchedPreferences: det.matched,
     tradeoffs: det.tradeoffs,
     explanation: det.explanation,
+    pricing: pricingByType.get(room.roomTypeId) ?? null,
   }));
 
   void tokenUsage;
@@ -759,7 +832,7 @@ export async function executeAiReservationStages(params: {
     promptVersion: RESERVATION_PROMPT_VERSION,
     extracted: { ...extracted, adults, children },
     recommendations: fallbackRecs,
-    alternatives: [],
+    alternatives: flexibleAlternatives,
     clarifyingQuestion: null,
     summaryNote: `Showing ${fallbackRecs.length} database-verified available room(s) using deterministic matching.`,
     promptInjectionFlagged,
@@ -807,10 +880,51 @@ export async function runAiReservationPipeline(params: {
     prompt: params.prompt,
     overrides: params.overrides,
     todayIso,
-    findAvailable: searchAvailableRooms,
+    findAvailable: (q) => searchAvailableRooms({ ...q, excludeHoldForGuestId: params.guestUserId ?? null }),
     findAlternatives: findAlternativeAvailability,
     enableEmbeddings: true,
     persistRoomTypeEmbeddings: true,
+    resolvePricingForRoomType: async ({ roomTypeId, checkInDate, checkOutDate }) => {
+      const { quote, promotions } = await listEvaluatedPromotionsForStay({
+        roomTypeId,
+        checkInDate,
+        checkOutDate,
+        guestUserId: params.guestUserId ?? null,
+        todayIso,
+      });
+      const best = promotions.find((p) => p.eligible && p.discountMinor > 0);
+      let discountedQuote: StayPriceQuote | null = null;
+      if (best) {
+        discountedQuote = await quoteStayPrice({
+          roomTypeId,
+          checkInDate,
+          checkOutDate,
+          guestUserId: params.guestUserId ?? null,
+          promotionCodeOrId: best.promotion.code,
+          todayIso,
+        });
+      }
+      return {
+        currency: quote.currency,
+        nights: quote.nights,
+        roomSubtotalMinor: quote.roomSubtotalMinor,
+        taxMinor: quote.taxMinor,
+        serviceChargeMinor: quote.serviceChargeMinor,
+        totalMinor: quote.totalMinor,
+        weekendNights: quote.weekendNights,
+        isDemonstrationRate: quote.isDemonstrationRate,
+        bestEligibleOffer:
+          best && discountedQuote
+            ? {
+                code: best.promotion.code,
+                name: best.promotion.name,
+                badgeLabel: best.promotion.badgeLabel,
+                discountMinor: discountedQuote.discountMinor,
+                discountedTotalMinor: discountedQuote.totalMinor,
+              }
+            : null,
+      };
+    },
   });
 
   // Stage 6: Persist run history in PostgreSQL.

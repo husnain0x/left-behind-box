@@ -34,6 +34,7 @@ export const guestRegisterSchema = z
       .nullable()
       .refine((v) => !v || /^[+\d\s().-]{7,32}$/.test(v), "Enter a valid phone number."),
     termsAccepted: z.boolean().refine((v) => v === true, "Please accept the Terms and Privacy Policy."),
+    marketingOptIn: z.boolean().optional().default(false),
   })
   .refine((d) => d.confirmPassword === undefined || d.password === d.confirmPassword, {
     path: ["confirmPassword"],
@@ -110,7 +111,12 @@ export const createReservationSchema = z
       .nullable()
       .refine((v) => !v || !hasPrivateIdentifiers(v), "Do not enter card numbers, PINs, or passport numbers."),
     aiRunId: z.string().uuid().optional().nullable(),
-    paymentMode: z.enum(["pay_at_property_demo", "sandbox_card"]).optional().default("pay_at_property_demo"),
+    promotionCode: z.string().trim().max(40).optional().nullable(),
+    holdId: z.string().uuid().optional().nullable(),
+    paymentMode: z
+      .enum(["pay_at_property_demo", "sandbox_card", "safepay_sandbox_card", "safepay_sandbox_wallet", "safepay_sandbox_raast"])
+      .optional()
+      .default("pay_at_property_demo"),
   })
   .refine((d) => d.checkInDate < d.checkOutDate, {
     path: ["checkOutDate"],
@@ -169,6 +175,8 @@ export const aiReservationExtractionSchema = z.object({
   roomTypeHint: z.string().max(80).nullable().optional(),
   viewPreference: z.string().max(80).nullable().optional(),
   purposeOfStay: z.string().max(120).nullable().optional(),
+  wantOffer: z.boolean().nullable().optional(),
+  flexibleDates: z.boolean().nullable().optional(),
   languageDetected: z.string().max(40).default("English"),
   missingCriticalFields: z.array(z.string().max(60)).max(6).default([]),
   clarifyingQuestion: z.string().max(400).nullable().optional(),
@@ -224,4 +232,77 @@ export const contactInquirySchema = z.object({
   email: z.string().trim().toLowerCase().email("Enter a valid email address.").max(254),
   subject: z.string().trim().min(3, "Enter a subject.").max(120),
   message: z.string().trim().min(10, "Please share at least 10 characters.").max(2000),
+});
+
+export const priceQuoteSchema = z
+  .object({
+    roomTypeId: z.string().trim().min(1).max(80),
+    checkInDate: z.string().refine(isValidIsoDate, "Choose a valid check-in date."),
+    checkOutDate: z.string().refine(isValidIsoDate, "Choose a valid checkout date."),
+    promotionCode: z.string().trim().max(40).optional().nullable(),
+    paymentMethod: z
+      .enum(["pay_at_property_demo", "safepay_sandbox_card", "safepay_sandbox_wallet", "safepay_sandbox_raast"])
+      .optional()
+      .nullable(),
+  })
+  .refine((d) => d.checkInDate < d.checkOutDate, { path: ["checkOutDate"], message: "Checkout date must be after check-in date." });
+
+export const createHoldSchema = z
+  .object({
+    roomId: z.string().trim().min(1).max(32),
+    checkInDate: z.string().refine(isValidIsoDate, "Choose a valid check-in date."),
+    checkOutDate: z.string().refine(isValidIsoDate, "Choose a valid checkout date."),
+    adults: z.coerce.number().int().min(1).max(8),
+    children: z.coerce.number().int().min(0).max(6).default(0),
+    specialRequests: z
+      .string()
+      .trim()
+      .max(1000)
+      .optional()
+      .nullable()
+      .refine((v) => !v || !hasPrivateIdentifiers(v), "Do not enter card numbers, PINs, or passport numbers."),
+    promotionCode: z.string().trim().max(40).optional().nullable(),
+    paymentMethod: z
+      .enum(["pay_at_property_demo", "safepay_sandbox_card", "safepay_sandbox_wallet", "safepay_sandbox_raast"])
+      .optional()
+      .nullable(),
+    aiRunId: z.string().uuid().optional().nullable(),
+  })
+  .refine((d) => d.checkInDate < d.checkOutDate, { path: ["checkOutDate"], message: "Checkout date must be after check-in date." });
+
+export const updateHoldSchema = z.object({
+  promotionCode: z.string().trim().max(40).optional().nullable(),
+  paymentMethod: z
+    .enum(["pay_at_property_demo", "safepay_sandbox_card", "safepay_sandbox_wallet", "safepay_sandbox_raast"])
+    .optional()
+    .nullable(),
+  specialRequests: z
+    .string()
+    .trim()
+    .max(1000)
+    .optional()
+    .nullable()
+    .refine((v) => !v || !hasPrivateIdentifiers(v), "Do not enter card numbers, PINs, or passport numbers."),
+});
+
+export const paymentInitiateSchema = z.object({
+  holdId: z.string().uuid("A valid temporary room hold is required before checkout."),
+  method: z.enum(["pay_at_property_demo", "safepay_sandbox_card", "safepay_sandbox_wallet", "safepay_sandbox_raast"]),
+  idempotencyKey: z.string().trim().min(8).max(120),
+  promotionCode: z.string().trim().max(40).optional().nullable(),
+  specialRequests: z
+    .string()
+    .trim()
+    .max(1000)
+    .optional()
+    .nullable()
+    .refine((v) => !v || !hasPrivateIdentifiers(v), "Do not enter card numbers, PINs, or passport numbers."),
+});
+
+export const sandboxCheckoutCompleteSchema = z.object({
+  providerReference: z.string().trim().min(6).max(80),
+  checkoutSessionToken: z.string().trim().min(10).max(120),
+  outcome: z.enum(["capture", "fail"]),
+  maskedLabel: z.string().trim().max(60).optional(),
+  failureReason: z.string().trim().max(200).optional(),
 });

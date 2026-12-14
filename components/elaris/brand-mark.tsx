@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-export function ElarisMonogram({ size = 34 }: { size?: number }) {
+export function ElarisMonogram({ size = 34, className = "" }: { size?: number; className?: string }) {
   return (
     <svg
       width={size}
@@ -8,7 +8,7 @@ export function ElarisMonogram({ size = 34 }: { size?: number }) {
       viewBox="0 0 48 56"
       fill="none"
       aria-hidden="true"
-      className="shrink-0"
+      className={`shrink-0 ${className}`.trim()}
     >
       {/* Delicate acute accent above the É matching the Élaris reference mark */}
       <path

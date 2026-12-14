@@ -13,6 +13,9 @@ import {
   VolumeX,
 } from "lucide-react";
 import { RoomGallery } from "@/components/elaris/room-gallery";
+import { SuiteFavoriteButton } from "@/components/elaris/suite-favorite-button";
+import { getGuest } from "@/lib/guest-session";
+import { formatMoney } from "@/lib/pricing/money";
 import { addDaysIso, getHotelTodayIso, getRoomTypeBySlug } from "@/lib/reservations/engine";
 
 export const dynamic = "force-dynamic";
@@ -37,9 +40,10 @@ export default async function RoomDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [detail, todayIso] = await Promise.all([
+  const [detail, todayIso, guest] = await Promise.all([
     getRoomTypeBySlug(slug),
     getHotelTodayIso().catch(() => new Date().toISOString().slice(0, 10)),
+    getGuest(),
   ]);
   if (!detail) notFound();
 
@@ -60,11 +64,14 @@ export default async function RoomDetailPage({
 
       <section className="elaris-container grid gap-10 lg:grid-cols-12 items-start">
         <div className="lg:col-span-8 space-y-8">
-          <div className="space-y-3">
-            <p className="elaris-eyebrow">{roomType.subtitle}</p>
-            <h1 className="elaris-serif text-4xl sm:text-6xl font-medium text-[#F8F4E9]">
-              {roomType.name}
-            </h1>
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-2.5">
+              <p className="elaris-eyebrow">{roomType.subtitle}</p>
+              <h1 className="elaris-serif elaris-heading-section font-medium text-[#F8F4E9]">
+                {roomType.name}
+              </h1>
+            </div>
+            <SuiteFavoriteButton roomTypeId={roomType.id} roomSlug={roomType.slug} guestSignedIn={Boolean(guest)} />
           </div>
 
           <RoomGallery images={roomType.images} />
@@ -143,10 +150,22 @@ export default async function RoomDetailPage({
 
         <aside className="lg:col-span-4 lg:sticky lg:top-28 space-y-5">
           <div className="elaris-card border-[#D4AF37]/35 p-6 sm:p-7 space-y-5">
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <p className="text-xs uppercase tracking-[0.2em] text-[#C9A96E]">Direct Reservation</p>
               <h2 className="elaris-serif text-3xl text-[#F8F4E9]">Check Availability</h2>
-              <p className="text-xs text-[#8C734A]">{roomType.rateNotice}</p>
+              {roomType.weekdayNightlyMinor !== null ? (
+                <div className="pt-1 space-y-0.5">
+                  <p className="elaris-serif text-2xl text-[#E8CF91]">
+                    {formatMoney(roomType.weekdayNightlyMinor, roomType.currency)}
+                    <span className="text-xs font-sans text-[#A89F8E]"> / weekday night</span>
+                  </p>
+                  <p className="text-[0.72rem] text-[#8C734A]">
+                    Weekend demo rate: {roomType.weekendNightlyMinor ? formatMoney(roomType.weekendNightlyMinor, roomType.currency) : "—"} · Eligible for WELCOME10 / STAY3SAVE12
+                  </p>
+                </div>
+              ) : (
+                <p className="text-xs text-[#8C734A]">{roomType.rateNotice}</p>
+              )}
             </div>
 
             <form action="/reserve" method="get" className="space-y-4">
