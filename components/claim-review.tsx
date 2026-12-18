@@ -31,7 +31,7 @@ export function ClaimTimeline({ data }: { data: Details }) {
       if (followup.answeredAt) events.push({ label: "Guest replied · " + claim.email, date: new Date(followup.answeredAt) });
     }
     if (claim.decidedAt) events.push({ label: `Claim ${claim.decision} · ${claim.reviewer} · ${claim.email}`, date: claim.decidedAt });
-    if (claim.managerApprovedAt) events.push({ label: `Manager approved sensitive release · ${claim.managerApprovedBy} · ${claim.email}`, date: claim.managerApprovedAt });
+    if (claim.managerApprovedAt) events.push({ label: `Manager approved release · ${claim.managerApprovedBy} · ${claim.email}`, date: claim.managerApprovedAt });
     if (claim.emailAt) events.push({ label: `Approval email · ${emailLabels[claim.emailStatus ?? "unsent"]} · ${claim.email}`, date: claim.emailAt });
     if (claim.handedAt) events.push({ label: `${claim.method === "shipment" ? "Shipped" : "Picked up"} · ${claim.handler}`, date: claim.handedAt });
   }
@@ -114,7 +114,7 @@ export function ClaimReview({ itemId, item, claim, guest, manager, reload }: {
     {claim.decision === "approved" && <>
       {needsManagerApproval && <p>Manager approval is required for this item.</p>}
       {needsManagerApproval && manager && <Button type="button" disabled={busy}
-        onClick={() => void run(() => approveSensitiveRelease(itemId, claim.id))}>Approve sensitive release</Button>}
+        onClick={() => void run(() => approveSensitiveRelease(itemId, claim.id))}>Approve release</Button>}
       <p><strong>Pickup deadline</strong><br />{claim.deadline && claimDate(claim.deadline)}
         {claim.deadline && !closed && <> · {deadlineStatus(claim.deadline, item.asOf)}</>}</p>
       <p><strong>{claim.location}</strong><br /><span className="item-description">{claim.instructions}</span></p>

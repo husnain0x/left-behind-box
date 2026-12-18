@@ -245,7 +245,7 @@ export function OffersClient({
               <div className="rounded border border-[#D4AF37]/25 bg-[#141310] p-4 space-y-1.5 text-xs text-[#D8D1C3]">
                 <p className="font-semibold text-[#E8CF91]">Server-Validated Terms &amp; Eligibility</p>
                 <p className="leading-relaxed text-[#A89F8E]">{selected.termsSummary}</p>
-                <p className="text-[0.7rem] text-[#8C734A]">
+                <p className="text-[0.7rem] text-[#B99B67]">
                   Non-stackable · Max {selected.maxUsesPerGuest} use(s) per guest account · Validated server-side before checkout confirmation.
                 </p>
               </div>

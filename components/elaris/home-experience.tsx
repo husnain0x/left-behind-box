@@ -11,7 +11,7 @@ import { SplitText } from "gsap/SplitText";
 import useEmblaCarousel from "embla-carousel-react";
 import { motion } from "motion/react";
 import {
-  ArrowDown,
+  Archive,
   ArrowRight,
   BedDouble,
   Building2,
@@ -358,7 +358,7 @@ export function HomeExperience({
           ==================================================================== */}
       <section
         ref={heroSectionRef}
-        className="relative min-h-[78dvh] sm:min-h-[84dvh] lg:min-h-[min(92dvh,800px)] flex items-center overflow-hidden bg-[#080808]"
+        className="hotel-intro relative min-h-[56svh] sm:min-h-[84dvh] lg:min-h-[min(92dvh,800px)] flex items-center overflow-hidden bg-[#080808]"
         aria-labelledby="elaris-hero-heading"
       >
         <div ref={heroBgRef} className="hero-parallax-layer absolute inset-0">
@@ -386,9 +386,9 @@ export function HomeExperience({
           />
         </div>
 
-        <div className="elaris-container relative z-10 pt-28 pb-20 sm:pt-32 sm:pb-24 lg:pt-32 lg:pb-24">
-          <div className="max-w-2xl space-y-4 sm:space-y-5">
-            <div className="hero-monogram inline-flex items-center gap-3">
+        <div className="elaris-container relative z-10 pt-28 pb-7 sm:pt-32 sm:pb-20">
+          <div className="max-w-2xl space-y-3 sm:space-y-5">
+            <div className="hero-monogram hidden sm:inline-flex items-center gap-3">
               <ElarisMonogram className="h-7 w-7 sm:h-8 sm:w-8" />
               <span className="text-[0.68rem] uppercase tracking-[0.28em] text-[#E8CF91]">
                 Ultra-Luxury Hospitality · Intelligent Care
@@ -407,12 +407,12 @@ export function HomeExperience({
               Every Stay, Extraordinary.
             </p>
 
-            <p className="hero-stagger text-sm sm:text-[1.03rem] leading-relaxed text-[#D8D1C3] max-w-lg font-light">
+            <p className="hero-stagger hidden sm:block text-sm sm:text-[1.03rem] leading-relaxed text-[#D8D1C3] max-w-lg font-light">
               An exclusive architectural sanctuary defined by obsidian calm, warm gold craftsmanship,
               transparent real-time reservations, and grounded AI guest service.
             </p>
 
-            <div className="hero-stagger pt-2 sm:pt-3 flex flex-wrap items-center gap-3 sm:gap-4">
+            <div className="hero-stagger stay-actions pt-2 sm:pt-3 flex flex-wrap items-center gap-2 sm:gap-4">
               <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }} transition={ELARIS_SPRINGS.button}>
                 <Link href="/reserve" className="elaris-btn-gold group">
                   <span>Reserve Your Stay</span>
@@ -426,7 +426,7 @@ export function HomeExperience({
               </motion.div>
               <Link
                 href="/offers"
-                className="text-xs uppercase tracking-[0.18em] text-[#E8CF91] hover:text-[#D4AF37] inline-flex items-center gap-1.5 px-1 py-2 transition-colors"
+                className="text-xs uppercase tracking-[0.18em] text-[#E8CF91] hover:text-[#D4AF37] hidden sm:inline-flex items-center gap-1.5 px-1 py-2 transition-colors"
               >
                 <Tag size={13} className="text-[#D4AF37]" />
                 <span>Unlock Exclusive Offers</span>
@@ -434,18 +434,22 @@ export function HomeExperience({
             </div>
           </div>
 
-          {/* Minimal Scroll Indicator (desktop & laptop) */}
-          <div className="hidden lg:flex items-center gap-2.5 text-[0.68rem] uppercase tracking-[0.24em] text-[#C9A96E]/80 mt-10">
-            <ArrowDown size={13} className="text-[#D4AF37]" />
-            <span>Scroll to Experience Élaris</span>
-          </div>
+          <aside className="demo-entry" aria-label="Left-Behind Box evaluator demo">
+            <div>
+              <p className="demo-eyebrow"><Archive size={16} aria-hidden="true" /> Left-Behind Box · Evaluators</p>
+              <p>Match a fictional report, review the evidence and make a staff decision in your own workspace.</p>
+            </div>
+            <Link href="/register" className="elaris-btn-outline">
+              Try Lost &amp; Found Demo <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+          </aside>
         </div>
       </section>
 
       {/* ====================================================================
           2. MINIMALIST FLOATING RESERVATION WIDGET (Fits Comfortably on 1366x768)
           ==================================================================== */}
-      <section className="relative z-20 -mt-10 sm:-mt-12 pb-14 sm:pb-16" aria-label="Search room availability">
+      <section className="relative z-20 sm:-mt-12 pb-14 sm:pb-16" aria-label="Search room availability">
         <div className="elaris-container">
           <form
             onSubmit={handleAvailabilitySubmit}

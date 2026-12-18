@@ -255,7 +255,7 @@ async function runTests() {
       assert.equal(availAfter.availableRooms.some((r) => r.roomId === "502"), true, "Cancelled room 502 must be available again");
     });
 
-    await record("RES-07", "Live Gemini AI Reservation Assistant: clarification, grounded ranking, occupied exclusion & injection guard", async () => {
+    await record("RES-07", "Reservation Assistant (configured provider or fallback): clarification, grounded ranking, occupied exclusion & injection guard", async () => {
       // Missing dates must ask a clarifying question and return 0 invented rooms
       const missingRes = await fetch(`${BASE_URL}/api/reservations/ai`, {
         method: "POST",

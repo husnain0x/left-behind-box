@@ -25,7 +25,7 @@ export async function readDashboard(workspaceId = "hotel-main") {
         UNION ALL SELECT 'sensitive',
           CASE WHEN s.approval_on_hold THEN 'A manager must confirm the earlier approval.'
                WHEN s.disputed THEN 'Resolve the dispute and confirm manager approval.'
-               ELSE 'This sensitive claim needs manager approval.' END
+               ELSE 'This claim needs manager approval.' END
           WHERE s.sensitive_pending AND c.bucket IS NOT NULL
       ) queue
       ORDER BY deadline NULLS LAST, i.item_number

@@ -1476,7 +1476,7 @@ export function ReservationWorkbench({
                                 {isApplied ? "Selected" : "Apply"}
                               </button>
                             ) : (
-                              <span className="text-[0.68rem] uppercase tracking-wider text-[#8C734A]">Not Eligible</span>
+                              <span className="text-[0.68rem] uppercase tracking-wider text-[#B99B67]">Not Eligible</span>
                             )}
                           </div>
                         </div>
@@ -1733,7 +1733,7 @@ export function ReservationWorkbench({
               </div>
             </div>
 
-            <p className="text-[0.68rem] text-[#8C734A] leading-relaxed">
+            <p className="text-[0.68rem] text-[#B99B67] leading-relaxed">
               {hold.pricingQuote.pricingDisclaimer}
             </p>
           </aside>

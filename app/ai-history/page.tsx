@@ -27,7 +27,7 @@ export default async function AiHistoryPage({
         <h1>AI matching history</h1>
         <p>Search, filter, and audit past semantic matching runs, prompt versions, ambiguity outcomes, and staff feedback.</p>
       </div>
-      <AiHistoryClient initialHighlightRun={run} />
+      <AiHistoryClient key={run ?? "all"} initialHighlightRun={run} />
     </main>
   );
 }

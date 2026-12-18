@@ -47,6 +47,7 @@ async function runTests() {
   let userIdA = null;
   let userIdB = null;
   const results = [];
+  let providerConfigured;
 
   async function record(id, name, fn) {
     try {
@@ -70,6 +71,8 @@ async function runTests() {
       }
       const health = await (await fetch(`${BASE_URL}/api/health`)).json();
       assert.equal(health.ok, true);
+      providerConfigured = health.ai.configured;
+      assert.equal(typeof providerConfigured, "boolean");
     });
 
     await record("TC-02", "Unauthenticated access to protected pages redirects & protected APIs return 401", async () => {
@@ -190,8 +193,8 @@ async function runTests() {
       const matchData = await matchRes.json();
       assert.ok(matchData.run?.id);
       if (process.env.AI_API_KEY) {
-        assert.equal(matchData.run.mode, "ai", "Configured Gemini API key must execute real AI inference (not fallback)");
-        assert.equal(matchData.run.retrievalMode, "embeddings+lexical", "Configured embedding model must execute real vector retrieval");
+        assert.equal(matchData.run.mode, "ai", "Configured test provider must return structured results");
+        assert.equal(matchData.run.retrievalMode, "embeddings+lexical", "Expected hybrid retrieval with configured embeddings");
         assert.equal(matchData.run.isAmbiguous, true, "Ambiguous black phone report must flag ambiguity");
       }
       aiRunAId = matchData.run.id;
@@ -201,6 +204,11 @@ async function runTests() {
       const histData = await histRes.json();
       assert.ok(histData.runs.some((r) => r.id === aiRunAId), "Run must persist in AI history");
 
+      const selected = await fetch(`${BASE_URL}/api/ai/history?run=${aiRunAId}`, { headers: { Cookie: cookieA } });
+      assert.deepEqual((await selected.json()).runs.map((r) => r.id), [aiRunAId]);
+      const malformed = await fetch(`${BASE_URL}/api/ai/history?run=invalid`, { headers: { Cookie: cookieA } });
+      assert.equal(malformed.status, 400);
+
       if (matchData.run.candidates.length > 0) {
         const candId = matchData.run.candidates[0].id;
         const fbRes = await fetch(`${BASE_URL}/api/ai/history/${aiRunAId}/feedback`, {
@@ -209,6 +217,12 @@ async function runTests() {
           body: JSON.stringify({ candidateId: candId, useful: true, note: "Accurate ranking" }),
         });
         assert.equal(fbRes.status, 200);
+        const unlinked = await fetch(`${BASE_URL}/api/ai/history/${aiRunAId}/feedback`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Cookie: cookieA },
+          body: JSON.stringify({ candidateId: candId, decision: "confirmed" }),
+        });
+        assert.equal(unlinked.status, 400, "Use the report link action to confirm a candidate");
       }
     });
 
@@ -236,7 +250,10 @@ async function runTests() {
         ).status,
         404,
       );
-      // Hotel-main item LF-0001 must not be visible to sandbox user
+      const hidden = await fetch(`${BASE_URL}/api/ai/history?run=${aiRunAId}`, { headers: { Cookie: cookieB } });
+      assert.equal(hidden.status, 200);
+      assert.deepEqual((await hidden.json()).runs, []);
+      // Seed the local hotel fixtures before this suite so LF-0001 belongs to hotel-main.
       assert.equal((await fetch(`${BASE_URL}/api/items/LF-0001`, { headers: { Cookie: cookieA } })).status, 404);
       // Manager route must return 403 for sandbox user
       assert.equal((await fetch(`${BASE_URL}/manager`, { headers: { Cookie: cookieA } })).status, 403);
@@ -300,16 +317,19 @@ async function runTests() {
       assert.equal(okReply.status, 200);
 
       const histAfter = await (await fetch(`${BASE_URL}/api/ai/history?reportId=${reportAId}`, { headers: { Cookie: cookieA } })).json();
+      const original = await fetch(`${BASE_URL}/api/ai/history?run=${aiRunAId}`, { headers: { Cookie: cookieA } });
+      assert.deepEqual((await original.json()).runs.map((r) => r.id), [aiRunAId]);
       assert.ok(histAfter.runs.length >= 2, "Re-evaluation must preserve previous analysis run");
       if (process.env.AI_API_KEY) {
         const latest = histAfter.runs[0];
-        assert.equal(latest.mode, "ai", "Re-evaluation must use real AI inference");
+        assert.equal(latest.mode, "ai", "Expected structured re-evaluation");
         assert.equal(latest.ambiguityResolved, true, "Distinguishing case reply must resolve ambiguity");
         assert.equal(latest.analysisStatus, "match_suggested");
       }
     });
 
-    await record("TC-10", "Per-user AI daily quota (429) and sliding-window login rate limit (429) enforce limits", async () => {
+    const quotaCase = providerConfigured ? "Daily AI quota (429)" : "Keyless fallback does not consume AI quota";
+    await record("TC-10", `${quotaCase} and sliding-window login rate limit (429)`, async () => {
       // 1. Test per-user daily AI quota on isolated User B by lowering User B's daily limit to 1.
       const dbClient = new pg.Client({ connectionString: process.env.DATABASE_URL, enableChannelBinding: true });
       await dbClient.connect();
@@ -335,9 +355,16 @@ async function runTests() {
         headers: { "Content-Type": "application/json", Cookie: cookieB },
         body: JSON.stringify({ reportId: bReportId, forceRefresh: true }),
       });
-      assert.equal(quotaBlocked.status, 429, "AI call beyond daily user quota must return 429");
       const quotaPayload = await quotaBlocked.json();
-      assert.equal(quotaPayload.usage?.remaining, 0);
+      if (providerConfigured) {
+        assert.equal(quotaBlocked.status, 429, "AI call beyond daily user quota must return 429");
+        assert.equal(quotaPayload.usage?.remaining, 0);
+      } else {
+        assert.equal((await firstRun.json()).run.mode, "manual_fallback");
+        assert.equal(quotaBlocked.status, 201);
+        assert.equal(quotaPayload.run.mode, "manual_fallback");
+        assert.equal(quotaPayload.run.analysisStatus, "fallback_only");
+      }
 
       // 2. Test sliding-window login rate limiting (20 attempts allowed, 21st blocked with 429) on a synthetic test IP.
       let blockedStatus = 0;

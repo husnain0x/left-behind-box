@@ -44,6 +44,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ run
          feedback_by = CASE WHEN $7 IS NOT NULL OR $8::boolean THEN $5 ELSE feedback_by END,
          feedback_at = CASE WHEN $7 IS NOT NULL OR $8::boolean THEN clock_timestamp() ELSE feedback_at END
        WHERE id = $1 AND run_id = $2 AND workspace_id = $3
+         AND ($4::text IS NULL OR staff_decision = 'pending')
        RETURNING id, staff_decision AS "staffDecision", decided_by_name AS "decidedByName",
                  feedback_useful AS "feedbackUseful", feedback_note AS "feedbackNote"`,
       [

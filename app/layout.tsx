@@ -68,7 +68,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const staffHeader = (
     <header className="site-header">
       <div className={staff ? "shell header-inner signed-in" : "shell header-inner"}>
-        <Link href={staff ? "/dashboard" : "/"} className="brand" aria-label="Élaris Hotels & Left-Behind Box">
+        <Link href={staff ? "/dashboard" : "/"} className="brand">
           <span className="brand-mark"><Archive aria-hidden="true" size={21} strokeWidth={1.7} /></span>
           <span>Élaris · Left-Behind Box</span>
         </Link>
@@ -115,11 +115,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               )}
             </nav>
             <div className="staff-account">
-              <Link href="/profile" className="staff-identity profile-link" aria-label="Profile and settings">
+              <Link href="/profile" className="staff-identity profile-link" title="Profile and settings">
                 <span className="staff-avatar"><UserRound aria-hidden="true" size={17} strokeWidth={1.8} /></span>
                 <span className="staff-account-copy">
                   <strong>{staff.name}</strong>
                   <span>{staffRoleLabels[staff.role]}</span>
+                  <span className="sr-only">Profile and settings</span>
                 </span>
               </Link>
               <form action={signOutStaff}>

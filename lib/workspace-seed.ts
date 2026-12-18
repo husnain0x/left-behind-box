@@ -157,6 +157,22 @@ export async function seedWorkspaceDemoData(client: PoolClient, workspaceId: str
       material: null,
       distinguishing: null,
     },
+    // Only newly registered sandboxes get this walkthrough record.
+    ...(staffId && workspaceId === `user:${staffId}` ? [{
+      category: "Electronics",
+      description: "Dark over-ear wireless headphones in a hard zip case with a crimson tag, found in the lobby.",
+      foundAt: "2026-12-10 11:30",
+      roomId: null,
+      shelf: "Cupboard B, Shelf 4",
+      stayId: null,
+      highValue: false,
+      sensitive: false,
+      brand: null,
+      model: null,
+      color: "Graphite",
+      material: null,
+      distinguishing: "Crimson tag on the case",
+    }] : []),
   ];
 
   for (const item of demoItems) {

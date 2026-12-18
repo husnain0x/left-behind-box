@@ -1,4 +1,4 @@
-import { hasPrivateIdentifiers, isUnlockable, requiresSecureStorage } from "@/lib/item-safety";
+import { hasPrivateIdentifiers, isUnlockable, requiresManagerApproval, requiresSecureStorage } from "@/lib/item-safety";
 import type { AiMatchModelOutput } from "@/lib/validators";
 
 export interface AuthorizedCandidateRecord {
@@ -191,10 +191,8 @@ export function applyDeterministicBusinessRules(
       const record = allowedById.get(candidate.itemId)!;
       let recommendedNextAction = candidate.recommendedNextAction;
 
-      if (record.sensitive || requiresSecureStorage(record.category)) {
+      if (requiresManagerApproval(record.category, record.sensitive, record.highValue)) {
         recommendedNextAction = "verify_in_person_manager";
-      } else if (isUnlockable(record.category) && recommendedNextAction === "invite_to_claim") {
-        recommendedNextAction = "verify_unlock_at_pickup";
       }
 
       const confidenceLevel: "high" | "medium" | "low" =
@@ -256,7 +254,7 @@ export function applyDeterministicBusinessRules(
     recommendedOverallAction =
       "Ask the guest a privacy-safe clarifying question before confirming a match or sending a claim invitation.";
     for (const candidate of validCandidates) {
-      if (candidate.recommendedNextAction === "invite_to_claim" || candidate.recommendedNextAction === "verify_unlock_at_pickup") {
+      if (candidate.recommendedNextAction !== "manual_review") {
         candidate.recommendedNextAction = "request_clarification";
       }
     }
@@ -264,10 +262,9 @@ export function applyDeterministicBusinessRules(
     analysisStatus = "match_suggested";
     isAmbiguous = false;
     const topRecord = allowedById.get(top.itemId)!;
-    if (topRecord.sensitive || requiresSecureStorage(topRecord.category)) {
-      recommendedOverallAction = `Review top candidate ${top.itemId} with a manager for in-person verification.`;
-    } else if (isUnlockable(topRecord.category)) {
-      recommendedOverallAction = `Review top candidate ${top.itemId}, invite guest to claim, and verify device unlock in person at pickup.`;
+    if (requiresManagerApproval(topRecord.category, topRecord.sensitive, topRecord.highValue)) {
+      recommendedOverallAction = `A manager must approve the claim for ${top.itemId} before release.`;
+      if (isUnlockable(topRecord.category)) recommendedOverallAction += " Verify device unlock at pickup.";
     }
   }
 

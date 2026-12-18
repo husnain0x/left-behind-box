@@ -21,7 +21,7 @@ export default async function ManagerPage({ searchParams }: { searchParams: Prom
   return (
     <main className="shell page">
       <Link className="back-link" href="/dashboard">← Dashboard</Link>
-      <div className="form-intro"><h1>Manager custody queues</h1><p>Review claims, resolve disputes, approve sensitive releases, and manage donation holds.</p></div>
+      <div className="form-intro"><h1>Manager custody queues</h1><p>Review claims, resolve disputes, approve restricted releases, and manage donation holds.</p></div>
       {!data || !rows ? <p className="database-notice" role="alert">The dashboard could not load. Check that database setup has run, then refresh.</p> : <>
         <DashboardRefresh asOf={data.asOf} transition={data.nextTransition} />
         <nav className="dashboard-counts" aria-label="Item queues">

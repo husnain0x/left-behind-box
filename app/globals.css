@@ -920,3 +920,46 @@ body { display: flex; flex-direction: column; }
   .public-nav { width: 100%; justify-content: flex-start; }
   .auth-switch { padding-inline: 24px; }
 }
+
+/* A long address, record or option must never size the report column. */
+.reports-workbench, .report-card-list, .report-card, .candidate-list, .ai-result-panel,
+.candidate-card, .history-candidates-compact { grid-template-columns: minmax(0, 1fr); }
+.report-card, .report-card *, .reports-workbench *, .filter-toolbar > * { min-width: 0; overflow-wrap: anywhere; }
+.report-card :is(select, button, input), .filter-toolbar select { max-width: 100%; }
+.report-card .ai-badge { text-transform: none; }
+.report-card .candidate-score-pill, .report-card .feedback-controls { flex-wrap: wrap; }
+.report-card .candidate-score-pill { border-radius: 9px; }
+.report-card .candidate-score-pill strong, .report-card .feedback-controls button { white-space: nowrap; }
+.search-input-wrap:focus-within { outline: 3px solid var(--primary); outline-offset: 2px; }
+.review-step { border-left: 3px solid var(--primary); background: #e6efe5; padding: 12px 14px; border-radius: 0 8px 8px 0; }
+.review-step strong, .candidate-reason strong { display: block; color: var(--primary); }
+.review-step .field-hint { margin-top: 4px; color: #405447; }
+.report-card .explain-label { color: #345244; font-size: .8rem; }
+.report-card .chip-list li { font-size: .86rem; }
+.report-card .candidate-actions { scroll-margin-block: 16px; }
+@media (max-width: 760px) {
+  .report-card { padding: 14px; gap: 12px; }
+  .report-card .explain-grid { grid-template-columns: minmax(0, 1fr); }
+  .ai-result-panel, .candidate-card, .ambiguity-box { padding: 10px; }
+  .report-header-actions { width: 100%; }
+  .report-header-actions button:first-child:not([aria-label]) { flex: 1 0 100%; }
+  .candidate-actions > button:first-child, .creator-bar > button, .filter-toolbar select { width: 100%; }
+  .report-card .manual-match-form { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .report-card button { min-height: 44px; white-space: normal; }
+  .staff-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  .staff-nav .header-link { padding-inline: 6px; }
+  .staff-account { justify-content: space-between; width: 100%; }
+}
+.report-card .ai-meta-line summary { cursor: pointer; width: fit-content; }
+
+.report-correction {
+  display: grid;
+  gap: 0.8rem;
+  min-width: 0;
+  margin-block: 0.8rem;
+  padding: 1rem;
+  background: var(--accent);
+  border-radius: 0.75rem;
+}
+.report-correction .review-buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.report-correction :is(input, textarea) { min-width: 0; width: 100%; }

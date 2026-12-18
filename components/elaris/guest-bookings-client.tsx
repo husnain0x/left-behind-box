@@ -190,7 +190,7 @@ export function GuestBookingsClient({
                           {formatMoney(r.totalMinor, r.currency ?? "PKR")}
                         </p>
                       )}
-                      <span className="text-[0.7rem] text-[#8C734A] block">
+                      <span className="text-[0.7rem] text-[#B99B67] block">
                         {r.maskedPaymentLabel ?? "Pay at Property (Demonstration)"} · {r.paymentStatus.replace("_", " ")}
                       </span>
                     </div>

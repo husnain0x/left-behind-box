@@ -150,7 +150,7 @@ test("deterministic business rules reject hallucinated IDs, enforce ambiguity an
   assert.equal(verified.candidates[0].recommendedNextAction, "request_clarification");
 });
 
-test("passport/sensitive items always enforce verify_in_person_manager and phones enforce unlock check", () => {
+test("passports require manager review", () => {
   const retrieved = retrieveTopCandidates(
     { category: "Passport", description: "", location: "Room 101", lostOn: "2026-12-10" },
     EVAL_FOUND_ITEMS,
@@ -405,4 +405,35 @@ test("provider failure recovery: 429 quota, 500 upstream error, timeout, and mal
       assert.equal(out.fallbackReason, null);
     },
   );
+});
+
+test("historical comparison distinguishes rank, correct suggestions and labelled fallback", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { matchMetrics } = await import("./match-metrics.mjs");
+  const archive = JSON.parse(await readFile(new URL("../docs/ai-evaluation-results.json", import.meta.url), "utf8"));
+  const recounted = matchMetrics(archive.cases, true);
+  for (const [key, value] of Object.entries(recounted)) assert.equal(archive.metrics[key], value, key);
+  assert.equal(recounted.keywordRankedFirst, "19/19 (100%)");
+  assert.equal(recounted.keywordCorrectSuggestions, "7/19 (37%)");
+  const fallback = archive.cases.filter(row => row.actualMode === "manual_fallback");
+  assert.equal(fallback.length, archive.metrics.explicitFallbackCount);
+  assert.ok(fallback.every(row => row.actualStatus === "fallback_only" && row.fallbackReason));
+  const simulated = { ...archive.cases[0], actualMode: "manual_fallback" };
+  assert.equal(matchMetrics([simulated], true).aiRankedFirst, "0/1 (0%)");
+});
+
+test("phones and laptops require a manager and a pickup unlock reminder", () => {
+  for (const category of ["Phone", "Laptop", "Watch"]) {
+    const record = { ...EVAL_FOUND_ITEMS[0], category, highValue: category === "Watch", sensitive: false };
+    const parsed = aiMatchModelOutputSchema.parse({
+      analysisStatus: "match_suggested", extractedAttributes: { itemType: category, languageDetected: "English" },
+      candidates: [{ itemId: record.id, similarityScore: 92, confidenceLevel: "high",
+        matchingAttributes: [category], conflictingAttributes: [], missingInformation: [],
+        reason: "Fictional test item with matching traits.", recommendedNextAction: "invite_to_claim" }],
+      isAmbiguous: false, recommendedOverallAction: "Invite guest.",
+    });
+    const verified = applyDeterministicBusinessRules(parsed, [record], category, "Lobby", null);
+    assert.equal(verified.candidates[0].recommendedNextAction, "verify_in_person_manager");
+    if (category !== "Watch") assert.match(verified.recommendedOverallAction, /unlock at pickup/i);
+  }
 });

@@ -15,6 +15,7 @@
     "test:ai": "node --conditions=react-server --import ./scripts/node-alias-loader.mjs --test scripts/ai-pipeline.test.mjs",
     "test:all": "node --conditions=react-server --import ./scripts/node-alias-loader.mjs --test scripts/resend-guard.test.mjs scripts/ai-pipeline.test.mjs",
     "test:integration": "node scripts/integration-api.test.mjs",
+    "test:custody": "node --conditions=react-server --import ./scripts/node-alias-loader.mjs --test scripts/custody.integration.test.mjs",
     "test:reservations": "node scripts/reservations.integration.test.mjs",
     "test:extreme": "node scripts/extreme.integration.test.mjs",
     "eval:ai": "node --conditions=react-server --import ./scripts/node-alias-loader.mjs scripts/ai-eval.mjs",

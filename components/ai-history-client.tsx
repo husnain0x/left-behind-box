@@ -1,5 +1,6 @@
 "use client";
 
+import { MatchStatus } from "@/components/match-status";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
@@ -79,6 +80,7 @@ export function AiHistoryClient({ initialHighlightRun }: { initialHighlightRun?:
   useEffect(() => {
     let active = true;
     const params = new URLSearchParams({ page: String(page), pageSize: "8" });
+    if (initialHighlightRun) params.set("run", initialHighlightRun);
     if (q.trim()) params.set("q", q.trim());
     if (status) params.set("status", status);
     if (mode) params.set("mode", mode);
@@ -110,7 +112,7 @@ export function AiHistoryClient({ initialHighlightRun }: { initialHighlightRun?:
     return () => {
       active = false;
     };
-  }, [page, q, status, mode]);
+  }, [page, q, status, mode, initialHighlightRun]);
 
   async function rateCandidate(runId: string, candidateId: string, useful: boolean) {
     setBusyFeedback(candidateId);
@@ -139,47 +141,50 @@ export function AiHistoryClient({ initialHighlightRun }: { initialHighlightRun?:
 
   return (
     <div className="reports-workbench">
-      <div className="filter-toolbar form-panel" role="search" aria-label="Search AI history">
-        <label className="search-input-wrap">
-          <Search aria-hidden="true" size={16} />
-          <input
-            type="search"
-            placeholder="Search guest, description, model, or item ID (LF-…)…"
-            value={q}
+      {initialHighlightRun ? (
+        <Link className="back-link" href="/ai-history">← Show all runs</Link>
+      ) : (
+        <div className="filter-toolbar form-panel" role="search" aria-label="Search AI history">
+          <label className="search-input-wrap">
+            <Search aria-hidden="true" size={16} />
+            <input
+              type="search"
+              placeholder="Search guest, description, model, or item ID (LF-…)…"
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setPage(1);
+              }}
+            />
+          </label>
+          <select
+            aria-label="Filter by analysis status"
+            value={status}
             onChange={(e) => {
-              setQ(e.target.value);
+              setStatus(e.target.value);
               setPage(1);
             }}
-          />
-        </label>
-        <select
-          aria-label="Filter by analysis status"
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">All statuses ({total})</option>
-          <option value="match_suggested">Match suggested</option>
-          <option value="ambiguous">Ambiguous</option>
-          <option value="no_reliable_match">No reliable match</option>
-          <option value="fallback_only">Non-AI fallback</option>
-        </select>
-        <select
-          aria-label="Filter by mode"
-          value={mode}
-          onChange={(e) => {
-            setMode(e.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">AI &amp; Fallback</option>
-          <option value="ai">AI only</option>
-          <option value="manual_fallback">Fallback only</option>
-        </select>
-      </div>
-
+          >
+            <option value="">All statuses ({total})</option>
+            <option value="match_suggested">Match suggested</option>
+            <option value="ambiguous">Ambiguous</option>
+            <option value="no_reliable_match">No reliable match</option>
+            <option value="fallback_only">Non-AI fallback</option>
+          </select>
+          <select
+            aria-label="Filter by mode"
+            value={mode}
+            onChange={(e) => {
+              setMode(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">AI &amp; Fallback</option>
+            <option value="ai">AI only</option>
+            <option value="manual_fallback">Fallback only</option>
+          </select>
+        </div>
+      )}
       {error && <p className="database-notice" role="alert">{error}</p>}
 
       {loading ? (
@@ -187,8 +192,8 @@ export function AiHistoryClient({ initialHighlightRun }: { initialHighlightRun?:
       ) : runs.length === 0 ? (
         <div className="form-panel empty-state">
           <span className="empty-icon"><History aria-hidden="true" size={26} /></span>
-          <h3>No AI analyses recorded yet</h3>
-          <p>Open Lost Item Reports &amp; AI Matching to run your first grounded semantic comparison.</p>
+          <h3>No matching analyses</h3>
+          <p>Try another filter or open Reports &amp; AI to compare a guest report.</p>
           <Button asChild>
             <Link href="/reports"><Sparkles aria-hidden="true" size={16} />Open Reports &amp; AI</Link>
           </Button>
@@ -204,9 +209,7 @@ export function AiHistoryClient({ initialHighlightRun }: { initialHighlightRun?:
                 <div>
                   <div className="report-title-row">
                     <h2>{run.reportCategory} · {run.guestName}</h2>
-                    <span className={`ai-badge ${run.mode === "manual_fallback" ? "badge-fallback" : run.isAmbiguous ? "badge-ambiguous" : run.analysisStatus === "match_suggested" ? "badge-match" : "badge-neutral"}`}>
-                      {run.analysisStatus.replaceAll("_", " ")}
-                    </span>
+                    <MatchStatus run={run} />
                     {run.ambiguityResolved && (
                       <span className="ai-badge badge-resolved">
                         <CheckCircle2 aria-hidden="true" size={13} /> Ambiguity resolved
@@ -218,7 +221,7 @@ export function AiHistoryClient({ initialHighlightRun }: { initialHighlightRun?:
                     Model: <strong>{run.modelName}</strong> (prompt <code>{run.promptVersion}</code>) · {run.latencyMs} ms
                   </p>
                 </div>
-                <Link className="back-link" href="/reports">Open report →</Link>
+                <Link className="back-link" href={`/reports?report=${run.reportId}`}>Open report →</Link>
               </div>
 
               <p className="item-description report-desc">
@@ -242,7 +245,7 @@ export function AiHistoryClient({ initialHighlightRun }: { initialHighlightRun?:
                         <p className="field-hint">{cand.reason}</p>
                       </div>
                       <div className="feedback-controls">
-                        <span className="ai-badge badge-neutral">{cand.staffDecision}</span>
+                        <span className="ai-badge badge-neutral">Staff decision · {cand.staffDecision}</span>
                         <Button
                           type="button"
                           variant={cand.feedbackUseful === true ? "default" : "outline"}

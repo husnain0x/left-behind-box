@@ -5,7 +5,7 @@ export const dashboardBuckets = {
   expiring: "Hold expires in the next 7 days",
   donation: "Donation review",
   disputed: "Disputed",
-  sensitive: "Sensitive",
+  sensitive: "Manager approval",
 };
 export type DashboardBucket = keyof typeof dashboardBuckets;
 

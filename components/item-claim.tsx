@@ -63,7 +63,8 @@ export function ItemClaim({ itemId, data, setData }: {
       {data?.error && <p role="alert" className="field-error">{data.error}</p>}
       {item && (item.highValue || item.managerRequired) && <p>
         {item.highValue && <span className="claim-status">High-value</span>}{" "}
-        {item.managerRequired && <span className="claim-status">Sensitive</span>}
+        {item.sensitive && <span className="claim-status">Sensitive</span>}
+        {item.managerRequired && <span className="claim-status">Manager approval required</span>}
       </p>}
       {item && data?.manager && !closed && <details>
         <summary>Edit release flags</summary>
@@ -74,7 +75,7 @@ export function ItemClaim({ itemId, data, setData }: {
         }}>
           <label><input type="checkbox" name="highValue" defaultChecked={item.highValue} /> High-value</label>
           <label><input type="checkbox" name="sensitive" defaultChecked={item.sensitive} /> Sensitive</label>
-          {item.managerRequired && !item.sensitive && <p className="field-hint">This category always requires manager approval.</p>}
+          {item.managerRequired && !item.sensitive && !item.highValue && <p className="field-hint">This category always requires manager approval.</p>}
           <Button disabled={busy}>Save release flags</Button>
         </form>
       </details>}

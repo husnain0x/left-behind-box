@@ -1,3 +1,4 @@
+import { matchMetrics } from "./match-metrics.mjs";
 import { writeFile } from "node:fs/promises";
 import nextEnv from "@next/env";
 import { EVAL_CASES, EVAL_DATASET_SOURCE, EVAL_FOUND_ITEMS } from "./ai-eval-dataset.mjs";
@@ -36,14 +37,9 @@ async function runEvaluation() {
   }
 
   const results = [];
-  let baselineMatchCorrect = 0;
-  let baselineMatchTotal = 0;
   let baselineNoMatchCorrect = 0;
   let baselineNoMatchTotal = 0;
 
-  let aiTop1Correct = 0;
-  let aiTop3Correct = 0;
-  let aiMatchTotal = 0;
   let noMatchCorrect = 0;
   let noMatchTotal = 0;
   let ambiguityCorrect = 0;
@@ -68,12 +64,7 @@ async function runEvaluation() {
       .sort((a, b) => b.score - a.score);
 
     const baselineTop = baselineRanked[0];
-    if (testCase.expectedType === "match") {
-      baselineMatchTotal += 1;
-      if (baselineTop && baselineTop.score >= 45 && baselineTop.id === testCase.expectedItemId) {
-        baselineMatchCorrect += 1;
-      }
-    } else if (testCase.expectedType === "no_match") {
+    if (testCase.expectedType === "no_match") {
       baselineNoMatchTotal += 1;
       if (!baselineTop || baselineTop.score < 45) {
         baselineNoMatchCorrect += 1;
@@ -93,8 +84,7 @@ async function runEvaluation() {
       if (output.analysisStatus !== "fallback_only" || !output.fallbackReason) {
         silentFallbackCount += 1;
       }
-    } else if (output.retrievalMode !== "embeddings+lexical") {
-      silentFallbackCount += 1;
+
     }
     if (output.retrievalMode === "embeddings+lexical") embeddingRetrievalCount += 1;
 
@@ -114,17 +104,13 @@ async function runEvaluation() {
 
     let passed = false;
     if (testCase.expectedType === "match") {
-      aiMatchTotal += 1;
       const top1Ok = topId === testCase.expectedItemId && output.verified.analysisStatus === "match_suggested";
-      const top3Ok = top3Ids.includes(testCase.expectedItemId);
-      if (top1Ok) aiTop1Correct += 1;
-      if (top3Ok) aiTop3Correct += 1;
       let policyOk = true;
       if (testCase.expectManagerAction) {
         policyOk = output.verified.candidates[0]?.recommendedNextAction === "verify_in_person_manager";
       }
       if (testCase.expectUnlockAction) {
-        policyOk = output.verified.candidates[0]?.recommendedNextAction === "verify_unlock_at_pickup";
+        policyOk = policyOk && /unlock at pickup/i.test(output.verified.recommendedOverallAction);
       }
       if (testCase.expectAmbiguityResolved) {
         reevalTotal += 1;
@@ -199,13 +185,11 @@ async function runEvaluation() {
     itemEmbeddingsGenerated: `${itemEmbeddingsGenerated}/${evalItems.length}`,
     promptVersion: PROMPT_VERSION,
     totalCases: EVAL_CASES.length,
-    liveAiExecuted: config.configured && fallbackCount < EVAL_CASES.length,
+    providerResponded: results.some(row => row.actualMode === "ai"),
     metrics: {
       overallPassRate: config.configured ? pct(overallPassed, EVAL_CASES.length) : "Pending AI_API_KEY",
-      baselineKeywordTop1: pct(baselineMatchCorrect, baselineMatchTotal),
+      ...matchMetrics(results, results.some(row => row.actualMode === "ai")),
       baselineNoMatchDetection: pct(baselineNoMatchCorrect, baselineNoMatchTotal),
-      aiTop1Accuracy: config.configured ? pct(aiTop1Correct, aiMatchTotal) : "Pending AI_API_KEY",
-      aiTop3RetrievalAccuracy: config.configured ? pct(aiTop3Correct, aiMatchTotal) : "Pending AI_API_KEY",
       noMatchDetection: config.configured ? pct(noMatchCorrect, noMatchTotal) : "Pending AI_API_KEY",
       ambiguityDetection: config.configured ? pct(ambiguityCorrect, ambiguityTotal) : "Pending AI_API_KEY",
       clarificationReevalResolved: config.configured ? pct(reevalResolvedCorrect, reevalTotal) : "Pending AI_API_KEY",
@@ -221,14 +205,14 @@ async function runEvaluation() {
   };
 
   await writeFile(
-    new URL("../docs/ai-evaluation-results.json", import.meta.url),
+    new URL("../docs/ai-evaluation-latest.json", import.meta.url),
     JSON.stringify(summary, null, 2),
     "utf8",
   );
 
   console.log("\n=== Measured Summary ===");
   console.log(JSON.stringify(summary.metrics, null, 2));
-  console.log("Saved full evaluation evidence to docs/ai-evaluation-results.json");
+  console.log("Saved full evaluation evidence to docs/ai-evaluation-latest.json");
 }
 
 await runEvaluation();

@@ -396,3 +396,33 @@
     animation: none !important;
   }
 }
+
+/* The evaluator path is a separate invitation, outside booking controls. */
+.demo-entry {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 32px;
+  padding: 18px 22px;
+  color: #fff8ea;
+  background: rgb(13 13 12 / 90%);
+  border: 1px solid #796446;
+  border-radius: 10px;
+  font-size: .94rem;
+  line-height: 1.5;
+}
+.demo-entry > div { max-width: 390px; }
+.demo-eyebrow { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; color: #ecd393; font-size: .76rem; font-weight: 600; text-transform: uppercase; letter-spacing: .12em; }
+.demo-entry .elaris-btn-outline { border-color: #ead198; color: #fff8ea; font-weight: 600; }
+#hotel-navigation [aria-current="page"] { text-decoration: underline; text-underline-offset: 5px; }
+@media (max-width: 639px) {
+  .demo-entry { margin-top: 20px; padding: 14px; gap: 12px; font-size: .9rem; }
+  .demo-entry .elaris-btn-outline { width: 100%; }
+  .demo-eyebrow { font-size: .7rem; letter-spacing: .08em; }
+  .stay-actions > div { flex: 1 1 auto; }
+  .stay-actions a { width: 100%; padding-inline: 10px; letter-spacing: normal; }
+  .hotel-intro .elaris-display-hero { font-size: clamp(2.5rem, 12vw, 3.4rem); }
+}

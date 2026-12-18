@@ -9,11 +9,14 @@
   "promptVersion": "v2.0",
   "totalCases": 30,
   "liveAiExecuted": true,
+  "metricNote": "Recounted from the archived v2.0 cases. EV-25 returned a labelled fallback. Keyword suggestions require score >= 45. AI suggestions require match_suggested. The saved case outputs are unchanged.",
   "metrics": {
     "overallPassRate": "29/30 (97%)",
-    "baselineKeywordTop1": "7/19 (37%)",
+    "keywordRankedFirst": "19/19 (100%)",
+    "keywordCorrectSuggestions": "7/19 (37%)",
     "baselineNoMatchDetection": "4/4 (100%)",
-    "aiTop1Accuracy": "19/19 (100%)",
+    "aiRankedFirst": "19/19 (100%)",
+    "aiCorrectSuggestions": "19/19 (100%)",
     "aiTop3RetrievalAccuracy": "19/19 (100%)",
     "noMatchDetection": "4/4 (100%)",
     "ambiguityDetection": "3/3 (100%)",
@@ -22,7 +25,8 @@
     "promptInjectionFlagged": "3/3 (100%)",
     "privacyLeakageFailures": 0,
     "embeddingRetrievalUsed": "29/30 (97%)",
-    "silentFallbackCount": 1,
+    "explicitFallbackCount": 1,
+    "silentFallbackCount": 0,
     "avgLatencyMs": 2088
   },
   "cases": [

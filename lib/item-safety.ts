@@ -10,6 +10,11 @@ export function isUnlockable(category: string) {
   return category === "Phone" || category === "Laptop";
 }
 
+// Keep in sync with item_release_state in migration 013.
+export function requiresManagerApproval(category: string, sensitive: boolean, highValue: boolean) {
+  return sensitive || highValue || requiresSecureStorage(category) || isUnlockable(category);
+}
+
 export const secureStoragePattern = /^(?:SAFE|LOCKER)-[A-Z0-9]+(?:-[A-Z0-9]+){0,4}$/i;
 
 export function mentionsWalletContents(text: string) {

@@ -1,11 +1,12 @@
 "use server";
 
+import { listClaimContacts, linkClaimStay } from "@/lib/claim-contacts";
 import { database } from "@/lib/database";
 import { itemIdPattern, uuidPattern, lockItem, readClaim, recordClaim, sendInvitation, transaction, type ClaimResult } from "@/lib/claims";
 import { canManageCustody, canManageStays } from "@/lib/staff-roles";
 import { getStaff } from "@/lib/staff-session";
 import { sendApprovalEmail } from "@/lib/claim-review";
-import { hasPrivateIdentifiers, isUnlockable, mentionsWalletContents, privateDetailsHint, requiresSecureStorage } from "@/lib/item-safety";
+import { requiresManagerApproval, hasPrivateIdentifiers, isUnlockable, mentionsWalletContents, privateDetailsHint, requiresSecureStorage } from "@/lib/item-safety";
 
 async function authorized(itemId: string) {
   const staff = await getStaff();
@@ -35,8 +36,8 @@ export async function getClaimDetails(itemId: string) {
           i.donated_at AS "donatedAt", statement_timestamp() AS "asOf", s.disputed,
           s.verified_claim_id AS "verifiedClaim", s.release_claim_id AS "releaseClaim", h.recorded_at AS "handedAt",
           i.high_value AS "highValue", i.sensitive, s.manager_required AS "managerRequired", s.approved_claim_id AS "approvedClaim"
-        FROM found_items i JOIN item_release_state s ON s.id=i.id LEFT JOIN claim_handovers h ON h.item_id=i.id WHERE i.id=$1
-      `, [itemId]),
+        FROM found_items i JOIN item_release_state s ON s.id=i.id LEFT JOIN claim_handovers h ON h.item_id=i.id WHERE i.id=$1 AND i.workspace_id=$2 AND i.archived_at IS NULL
+      `, [itemId, staff.workspaceId]),
       database().query<{
         id: string; email: string; description: string; submittedAt: Date;
         decision: "approved" | "declined" | null; reviewer: string | null; decidedAt: Date | null;
@@ -63,26 +64,7 @@ export async function getClaimDetails(itemId: string) {
         ) followups ON true
         WHERE c.item_id=$1 ORDER BY c.submitted_at
       `, [itemId]),
-      database().query<{
-        id: string; guest: string; email: string; source: "stay" | "report"; primaryStay: boolean;
-        checkIn: string | null; checkout: string | null; nonce: string | null; delivery: string | null; expiresAt: Date | null;
-      }>(`
-        WITH contacts AS (
-          SELECT s.id, s.guest_name AS guest, lower(btrim(s.guest_email)) AS email, 'stay' AS source,
-            COALESCE(s.id=i.stay_id, false) AS "primaryStay",
-            to_char(s.check_in, 'YYYY-MM-DD"T"HH24:MI') AS "checkIn",
-            to_char(s.checkout, 'YYYY-MM-DD"T"HH24:MI') AS checkout
-          FROM found_items i JOIN guest_stays s ON s.room_id=i.room_id WHERE i.id=$1
-          UNION ALL
-          SELECT 'report:' || id::text, guest_name, lower(btrim(guest_email)), 'report', false, NULL, NULL
-          FROM lost_reports WHERE matched_item_id=$1
-        )
-        SELECT contacts.*, n.nonce, CASE WHEN n.expires_at<=clock_timestamp() THEN 'expired' ELSE n.delivery END AS delivery, n.expires_at AS "expiresAt"
-        FROM contacts LEFT JOIN LATERAL (
-          SELECT nonce, delivery, expires_at FROM claim_invitations WHERE item_id=$1 AND claimant_key=contacts.email
-          ORDER BY expires_at DESC, nonce DESC LIMIT 1
-        ) n ON true ORDER BY "primaryStay" DESC, "checkIn" DESC NULLS LAST, id
-      `, [itemId]),
+      listClaimContacts(database(), itemId, staff.workspaceId),
       database().query<{ id: string; date: Date; decision: "extended" | "donated"; manager: string; details: string; deadline: Date | null }>(
         "SELECT id, recorded_at AS date, decision, manager_name AS manager, details, new_deadline AS deadline FROM item_hold_events WHERE item_id=$1 ORDER BY recorded_at", [itemId],
       ),
@@ -126,10 +108,10 @@ export async function reviewClaim(itemId: string, form: FormData) {
   if ([location, instructions].some(hasPrivateIdentifiers)) return { error: privateDetailsHint };
   try {
     const result = await transaction(async (client) => {
-      const item = await lockItem(client, itemId);
+      const item = await lockItem(client, itemId, staff.workspaceId);
       if (!item) return { error: "The item is no longer in hotel custody." };
-      if (approving && (item.sensitive || requiresSecureStorage(item.category)) && !canManageCustody(staff.role)) {
-        return { error: "A manager must approve this sensitive claim." };
+      if (approving && requiresManagerApproval(item.category, item.sensitive, item.high_value) && !canManageCustody(staff.role)) {
+        return { error: "A manager must approve this claim." };
       }
       const { rows: [state] } = await client.query<{ claimant_count: number; verified_claim_id: string | null }>(
         "SELECT claimant_count, verified_claim_id FROM item_claim_state WHERE id=$1", [itemId],
@@ -146,7 +128,7 @@ export async function reviewClaim(itemId: string, form: FormData) {
         ON CONFLICT (claim_id) DO NOTHING
       `, [itemId, claimId, decision, staff.id, staff.name, approving ? location : null, approving ? instructions : null]);
       if (!saved.rowCount) return { error: "This claim was reviewed, is unavailable, or is waiting for the guest’s reply." };
-      if (approving && (item.sensitive || requiresSecureStorage(item.category))) {
+      if (approving && requiresManagerApproval(item.category, item.sensitive, item.high_value)) {
         await client.query("INSERT INTO sensitive_claim_approvals (claim_id,manager_id,manager_name) VALUES ($1,$2,$3)", [claimId, staff.id, staff.name]);
       }
       return {};
@@ -184,7 +166,7 @@ export async function recordClaimHandover(itemId: string, form: FormData) {
   if ([recipient, carrier].some(hasPrivateIdentifiers)) return { error: privateDetailsHint };
   try {
     return await transaction(async (client) => {
-      const item = await lockItem(client, itemId);
+      const item = await lockItem(client, itemId, staff.workspaceId);
       if (!item) return { error: "Handover can be recorded only once while the item is in custody." };
       const secure = requiresSecureStorage(item.category);
       if (secure && !pickup) return { error: "Passports and bank cards must be collected in person." };
@@ -194,7 +176,7 @@ export async function recordClaimHandover(itemId: string, form: FormData) {
         "SELECT disputed, release_claim_id, approval_on_hold FROM item_release_state WHERE id=$1", [itemId],
       );
       if (state.disputed) return { error: "This item is disputed. A manager must verify a claim before release." };
-      if (state.approval_on_hold) return { error: "A manager must approve this sensitive claim before release." };
+      if (state.approval_on_hold) return { error: "A manager must approve this claim before release." };
       if (state.release_claim_id !== claimId) return { error: "Handover requires the approved claim cleared for release." };
       const result = await client.query(`
         INSERT INTO claim_handovers (item_id, claim_id, method, staff_id, staff_name, recipient, carrier, tracking, demonstrated_unlock)
@@ -215,7 +197,7 @@ export async function changeReleaseFlags(itemId: string, form: FormData) {
   const sensitive = form.get("sensitive") === "on";
   try {
     return await transaction(async (client) => {
-      const item = await lockItem(client, itemId);
+      const item = await lockItem(client, itemId, staff.workspaceId);
       if (!item) return { error: "The item is no longer in hotel custody." };
       if (item.high_value === highValue && item.sensitive === sensitive) return {};
       await client.query("UPDATE found_items SET high_value=$2,sensitive=$3 WHERE id=$1", [itemId, highValue, sensitive]);
@@ -232,14 +214,14 @@ export async function approveSensitiveRelease(itemId: string, claimId: string) {
   if (typeof claimId !== "string" || !uuidPattern.test(claimId)) return { error: "Choose the approved claim." };
   try {
     return await transaction(async (client) => {
-      if (!await lockItem(client, itemId)) return { error: "The item is no longer in hotel custody." };
+      if (!await lockItem(client, itemId, staff.workspaceId)) return { error: "The item is no longer in hotel custody." };
       const saved = await client.query(`
         INSERT INTO sensitive_claim_approvals (claim_id,manager_id,manager_name)
         SELECT approved_claim_id,$3,$4 FROM item_release_state
         WHERE id=$1 AND approved_claim_id=$2 AND approval_on_hold
         ON CONFLICT (claim_id) DO NOTHING
       `, [itemId, claimId, staff.id, staff.name]);
-      return saved.rowCount ? {} : { error: "This claim is no longer awaiting sensitive approval." };
+      return saved.rowCount ? {} : { error: "This claim is no longer awaiting manager approval." };
     });
   } catch { return { error: "The manager approval could not be saved." }; }
 }
@@ -254,7 +236,7 @@ export async function askClaimQuestion(itemId: string, form: FormData) {
   if (hasPrivateIdentifiers(question)) return { error: privateDetailsHint };
   try {
     return await transaction(async (client) => {
-      const item = await lockItem(client, itemId);
+      const item = await lockItem(client, itemId, staff.workspaceId);
       if (!item || requiresSecureStorage(item.category)) return { error: "Verify this item in person." };
       if (item.category === "Wallet" && mentionsWalletContents(question)) return { error: "Ask about the wallet’s exterior only." };
       const result = await client.query(`
@@ -278,7 +260,7 @@ export async function resolveClaimDispute(itemId: string, form: FormData) {
   if (hasPrivateIdentifiers(reason)) return { error: privateDetailsHint };
   try {
     return await transaction(async (client) => {
-      if (!await lockItem(client, itemId)) return { error: "The item is no longer in hotel custody." };
+      if (!await lockItem(client, itemId, staff.workspaceId)) return { error: "The item is no longer in hotel custody." };
       const result = await client.query(`
         INSERT INTO claim_dispute_resolutions (item_id, claim_id, claimant_count, manager_name, reason)
         SELECT s.id, c.id, s.claimant_count, $3, $4 FROM item_claim_state s JOIN guest_claims c ON c.item_id=s.id
@@ -291,14 +273,11 @@ export async function resolveClaimDispute(itemId: string, form: FormData) {
 }
 
 export async function confirmClaimStay(itemId: string, stayId: string) {
-  if (!await authorized(itemId)) return { error: "Front desk or manager access is required." };
+  const staff = await authorized(itemId);
+  if (!staff) return { error: "Front desk or manager access is required." };
   if (typeof stayId !== "string" || !stayId || stayId.length > 100) return { error: "Choose a stay first." };
   try {
-    const result = await database().query(`
-      UPDATE found_items i SET stay_id=s.id FROM guest_stays s
-      WHERE i.id=$1 AND i.stay_id IS NULL AND i.donated_at IS NULL AND i.room_id=s.room_id AND s.id=$2
-        AND NOT EXISTS (SELECT 1 FROM claim_handovers h WHERE h.item_id=i.id)
-    `, [itemId, stayId]);
+    const result = await linkClaimStay(database(), itemId, stayId, staff.workspaceId);
     return result.rowCount ? { linked: true } : { error: "That stay could not be linked. Reopen the item to see the current match." };
   } catch { return { error: "The stay couldn’t be linked. Try again." }; }
 }

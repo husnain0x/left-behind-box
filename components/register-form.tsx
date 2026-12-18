@@ -124,7 +124,7 @@ export function RegisterForm() {
         {fieldErrors.confirmPassword && <p className="field-error">{fieldErrors.confirmPassword}</p>}
       </div>
       <p className="shared-location-note">
-        New accounts open a private, isolated evaluator workspace pre-loaded with fictional hotel sample items so you can test every feature without accessing live hotel records.
+        This creates a private evaluator workspace. Use fictional guest details. Hotel bookings and Manager access are separate.
       </p>
       {notice && <p className="stay-form-error" role="alert">{notice}</p>}
       <Button type="submit" disabled={pending}>

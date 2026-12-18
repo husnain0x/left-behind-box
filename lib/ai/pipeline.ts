@@ -2,8 +2,9 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 import { database } from "@/lib/database";
-import { getDailyAiUsage, recordAiUsage } from "@/lib/rate-limit";
-import { isUnlockable, requiresSecureStorage } from "@/lib/item-safety";
+import { transaction } from "@/lib/claims";
+import { getDailyAiUsage, reserveAiRequest } from "@/lib/rate-limit";
+import { requiresManagerApproval, requiresSecureStorage } from "@/lib/item-safety";
 import { aiMatchModelOutputSchema } from "@/lib/validators";
 import {
   AiProviderError,
@@ -155,11 +156,9 @@ function buildManualFallbackOutput(
   const candidates = plausible.map((c) => {
     const score = Math.min(75, Math.max(c.lexicalBaselineScore, Math.round(c.hybridRetrievalScore * 0.75)));
     const nextAction =
-      c.sensitive || requiresSecureStorage(c.category)
+      requiresManagerApproval(c.category, c.sensitive, c.highValue)
         ? ("verify_in_person_manager" as const)
-        : isUnlockable(c.category)
-          ? ("verify_unlock_at_pickup" as const)
-          : ("manual_review" as const);
+        : ("manual_review" as const);
     return {
       itemId: c.id,
       similarityScore: score,
@@ -422,6 +421,7 @@ export async function executeAiMatchingStages(params: {
 }
 
 async function hydrateMissingEmbeddings(
+  workspaceId: string,
   items: Array<RawFoundItemCandidate & { embeddingModel: string | null; embeddingTextHash: string | null }>,
 ) {
   const config = getAiProviderConfig();
@@ -436,6 +436,7 @@ async function hydrateMissingEmbeddings(
         !item.embedding ||
         item.embeddingModel !== config.embeddingModel ||
         item.embeddingTextHash !== textHash;
+      if (needsUpdate) item.embedding = null;
       return { item, text, textHash, needsUpdate };
     })
     .filter((entry) => entry.needsUpdate)
@@ -452,8 +453,8 @@ async function hydrateMissingEmbeddings(
         .query(
           `UPDATE found_items
            SET embedding_json = $2::jsonb, embedding_model = $3, embedding_text_hash = $4, embedding_updated_at = clock_timestamp()
-           WHERE id = $1`,
-          [item.id, JSON.stringify(embedded.vector), embedded.model, textHash],
+           WHERE id = $1 AND workspace_id = $5`,
+          [item.id, JSON.stringify(embedded.vector), embedded.model, textHash, workspaceId],
         )
         .catch(() => {});
     }),
@@ -523,7 +524,7 @@ export async function loadAiRunById(runId: string, workspaceId: string): Promise
             i.shelf, to_char(i.found_at, 'YYYY-MM-DD"T"HH24:MI') AS found_at,
             i.high_value, i.sensitive
      FROM ai_match_candidates c
-     JOIN found_items i ON i.id = c.item_id
+     JOIN found_items i ON i.id = c.item_id AND i.workspace_id = c.workspace_id
      LEFT JOIN rooms r ON r.id = i.room_id
      WHERE c.run_id = $1 AND c.workspace_id = $2
      ORDER BY c.rank ASC`,
@@ -616,9 +617,10 @@ export async function runLostReportMatchingPipeline(params: {
     distinguishing_features: string | null;
     matched_item_id: string | null;
     archived_at: Date | null;
+    revision: string;
   }>(
     `SELECT id, category, to_char(lost_on, 'YYYY-MM-DD') AS lost_on, location, description,
-            brand, model, color, material, distinguishing_features, matched_item_id, archived_at
+            brand, model, color, material, distinguishing_features, matched_item_id, archived_at, updated_at::text AS revision
      FROM lost_reports
      WHERE id = $1 AND workspace_id = $2`,
     [params.reportId, params.workspaceId],
@@ -702,6 +704,7 @@ export async function runLostReportMatchingPipeline(params: {
         snapshotKey,
         provider: config.configured ? config.provider : "none",
         model: config.configured ? config.model : "fallback",
+        embeddingModel: config.configured ? config.embeddingModel : null,
         promptVersion: PROMPT_VERSION,
       }),
     )
@@ -712,6 +715,7 @@ export async function runLostReportMatchingPipeline(params: {
     const { rows: [cachedRun] } = await db.query<{ id: string }>(
       `SELECT id FROM ai_match_runs
        WHERE workspace_id = $1 AND report_id = $2 AND input_hash = $3 AND mode = 'ai'
+         AND id=(SELECT id FROM ai_match_runs WHERE workspace_id=$1 AND report_id=$2 ORDER BY created_at DESC, id DESC LIMIT 1)
        ORDER BY created_at DESC LIMIT 1`,
       [params.workspaceId, params.reportId, inputHash],
     );
@@ -730,15 +734,18 @@ export async function runLostReportMatchingPipeline(params: {
   }
 
   // Stage 2C: Enforce per-user daily AI usage quota before invoking external AI APIs.
-  if (params.actor.id && config.configured) {
-    const quota = await getDailyAiUsage(params.actor.id, params.actor.aiDailyLimit);
-    if (!quota.allowed) {
+  let reservationId: string | null = null;
+  if (config.configured && eligibleItemsResult.rows.length) {
+    const limit = params.actor.aiDailyLimit;
+    const quota = await reserveAiRequest(params.actor.id, params.workspaceId, limit);
+    if (!quota.reservationId) {
       return {
-        error: `Daily AI matching limit reached (${quota.used}/${quota.limit} analyses today). Try again tomorrow or use manual matching below.`,
+        error: `Daily AI matching limit reached (${quota.used}/${limit} today, including in-progress requests). Try again tomorrow or use manual matching below.`,
         status: 429,
-        usage: { used: quota.used, limit: quota.limit, remaining: 0 },
+        usage: { used: quota.used, limit, remaining: 0 },
       };
     }
+    if (params.actor.id) reservationId = quota.reservationId;
   }
 
   const rawCandidates = eligibleItemsResult.rows.map((row) => ({
@@ -761,99 +768,118 @@ export async function runLostReportMatchingPipeline(params: {
     embeddingTextHash: row.embedding_text_hash,
   }));
 
-  // Lazily populate cached item embeddings before retrieval.
-  await hydrateMissingEmbeddings(rawCandidates);
+  let runId: string;
+  try {
+    // Lazily populate cached item embeddings before retrieval.
+    await hydrateMissingEmbeddings(params.workspaceId, rawCandidates);
 
-  const previousRun = prevRunResult.rows[0]
-    ? { id: prevRunResult.rows[0].id, isAmbiguous: prevRunResult.rows[0].is_ambiguous }
-    : null;
+    const previousRun = prevRunResult.rows[0]
+      ? { id: prevRunResult.rows[0].id, isAmbiguous: prevRunResult.rows[0].is_ambiguous }
+      : null;
 
-  // Stages 3, 4, 5: Retrieve -> AI Model -> Deterministic Verify & Guards.
-  const executed = await executeAiMatchingStages({
-    report: reportInput,
-    allEligibleItems: rawCandidates,
-    previousRun: previousRun ? { isAmbiguous: previousRun.isAmbiguous } : null,
-    enableEmbeddings: true,
-  });
+    // Stages 3, 4, 5: Retrieve -> AI Model -> Deterministic Verify & Guards.
+    const executed = await executeAiMatchingStages({
+      report: reportInput,
+      allEligibleItems: rawCandidates,
+      previousRun: previousRun ? { isAmbiguous: previousRun.isAmbiguous } : null,
+      enableEmbeddings: true,
+    });
 
-  // Stage 6: Store run and ranked candidates in PostgreSQL.
-  const { rows: [insertedRun] } = await db.query<{ id: string }>(
-    `INSERT INTO ai_match_runs (
-       workspace_id, report_id, parent_run_id, triggered_by, triggered_by_name,
-       trigger_type, mode, analysis_status, provider, model_name, embedding_model,
-       retrieval_mode, prompt_version, input_hash, candidates_evaluated,
-       extracted_attributes_json, is_ambiguous, ambiguity_reason, ambiguity_resolved,
-       clarifying_question, privacy_guard_triggered, prompt_injection_flagged,
-       recommended_overall_action, fallback_reason, latency_ms, token_usage_json
-     ) VALUES (
-       $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26::jsonb
-     ) RETURNING id`,
-    [
-      params.workspaceId,
-      params.reportId,
-      previousRun?.id ?? null,
-      params.actor.id,
-      params.actor.name,
-      params.triggerType,
-      executed.mode,
-      executed.analysisStatus,
-      executed.provider,
-      executed.modelName,
-      executed.embeddingModel,
-      executed.retrievalMode,
-      executed.promptVersion,
-      inputHash,
-      executed.candidatesEvaluated,
-      JSON.stringify(executed.verified.extractedAttributes),
-      executed.verified.isAmbiguous,
-      executed.verified.ambiguityReason,
-      executed.verified.ambiguityResolved,
-      executed.verified.clarifyingQuestion,
-      executed.verified.privacyGuardTriggered,
-      executed.promptInjectionFlagged,
-      executed.verified.recommendedOverallAction,
-      executed.fallbackReason,
-      executed.latencyMs,
-      executed.tokenUsage ? JSON.stringify(executed.tokenUsage) : null,
-    ],
-  );
+    runId = await transaction(async (client) => {
+      // Serialize against corrections while saving evidence, without holding a lock during inference.
+      const current = await client.query(
+        `SELECT 1 FROM lost_reports WHERE id=$1 AND workspace_id=$2
+           AND updated_at=$3::timestamptz AND archived_at IS NULL FOR UPDATE`,
+        [params.reportId, params.workspaceId, report.revision],
+      );
+      if (!current.rowCount) throw new Error("Report changed during review.");
+      // Stage 6: Store run and ranked candidates in PostgreSQL.
+      const { rows: [insertedRun] } = await client.query<{ id: string }>(
+        `INSERT INTO ai_match_runs (
+           workspace_id, report_id, parent_run_id, triggered_by, triggered_by_name,
+           trigger_type, mode, analysis_status, provider, model_name, embedding_model,
+           retrieval_mode, prompt_version, input_hash, candidates_evaluated,
+           extracted_attributes_json, is_ambiguous, ambiguity_reason, ambiguity_resolved,
+           clarifying_question, privacy_guard_triggered, prompt_injection_flagged,
+           recommended_overall_action, fallback_reason, latency_ms, token_usage_json
+         ) VALUES (
+           $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16::jsonb,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26::jsonb
+         ) RETURNING id`,
+        [
+          params.workspaceId,
+          params.reportId,
+          previousRun?.id ?? null,
+          params.actor.id,
+          params.actor.name,
+          params.triggerType,
+          executed.mode,
+          executed.analysisStatus,
+          executed.provider,
+          executed.modelName,
+          executed.embeddingModel,
+          executed.retrievalMode,
+          executed.promptVersion,
+          inputHash,
+          executed.candidatesEvaluated,
+          JSON.stringify(executed.verified.extractedAttributes),
+          executed.verified.isAmbiguous,
+          executed.verified.ambiguityReason,
+          executed.verified.ambiguityResolved,
+          executed.verified.clarifyingQuestion,
+          executed.verified.privacyGuardTriggered,
+          executed.promptInjectionFlagged,
+          executed.verified.recommendedOverallAction,
+          executed.fallbackReason,
+          executed.latencyMs,
+          executed.tokenUsage ? JSON.stringify(executed.tokenUsage) : null,
+        ],
+      );
 
-  const retrievedById = new Map(executed.retrievedCandidates.map((c) => [c.id, c]));
-  for (let index = 0; index < executed.verified.candidates.length; index++) {
-    const cand = executed.verified.candidates[index];
-    const meta = retrievedById.get(cand.itemId);
-    await db.query(
-      `INSERT INTO ai_match_candidates (
-         run_id, workspace_id, item_id, rank, similarity_score, confidence_level,
-         lexical_baseline_score, embedding_similarity,
-         matching_attributes_json, conflicting_attributes_json, missing_information_json,
-         reason, recommended_next_action
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10::jsonb,$11::jsonb,$12,$13)
-       ON CONFLICT (run_id, item_id) DO NOTHING`,
-      [
-        insertedRun.id,
-        params.workspaceId,
-        cand.itemId,
-        index + 1,
-        cand.similarityScore,
-        cand.confidenceLevel,
-        meta?.lexicalBaselineScore ?? 0,
-        meta?.embeddingSimilarity ?? null,
-        JSON.stringify(cand.matchingAttributes),
-        JSON.stringify(cand.conflictingAttributes),
-        JSON.stringify(cand.missingInformation),
-        cand.reason,
-        cand.recommendedNextAction,
-      ],
-    );
+      const retrievedById = new Map(executed.retrievedCandidates.map((c) => [c.id, c]));
+      for (let index = 0; index < executed.verified.candidates.length; index++) {
+        const cand = executed.verified.candidates[index];
+        const meta = retrievedById.get(cand.itemId);
+        await client.query(
+          `INSERT INTO ai_match_candidates (
+             run_id, workspace_id, item_id, rank, similarity_score, confidence_level,
+             lexical_baseline_score, embedding_similarity,
+             matching_attributes_json, conflicting_attributes_json, missing_information_json,
+             reason, recommended_next_action
+           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10::jsonb,$11::jsonb,$12,$13)
+           ON CONFLICT (run_id, item_id) DO NOTHING`,
+          [
+            insertedRun.id,
+            params.workspaceId,
+            cand.itemId,
+            index + 1,
+            cand.similarityScore,
+            cand.confidenceLevel,
+            meta?.lexicalBaselineScore ?? 0,
+            meta?.embeddingSimilarity ?? null,
+            JSON.stringify(cand.matchingAttributes),
+            JSON.stringify(cand.conflictingAttributes),
+            JSON.stringify(cand.missingInformation),
+            cand.reason,
+            cand.recommendedNextAction,
+          ],
+        );
+      }
+
+      if (params.actor.id && executed.mode === "ai" && executed.candidatesEvaluated > 0) {
+        await client.query(
+          "INSERT INTO ai_usage_log (user_id, workspace_id, run_id, action) VALUES ($1, $2, $3, $4)",
+          [params.actor.id, params.workspaceId, insertedRun.id, params.triggerType],
+        );
+      }
+      if (reservationId) await client.query("DELETE FROM rate_limit_events WHERE id=$1", [reservationId]);
+      return insertedRun.id;
+    });
+  } catch (error) {
+    if (reservationId) await db.query("DELETE FROM rate_limit_events WHERE id=$1", [reservationId]).catch(() => {});
+    throw error;
   }
 
-  // Only charge daily AI quota when an actual AI model run succeeded.
-  if (params.actor.id && executed.mode === "ai" && executed.candidatesEvaluated > 0) {
-    await recordAiUsage(params.actor.id, params.workspaceId, insertedRun.id, params.triggerType);
-  }
-
-  const stored = await loadAiRunById(insertedRun.id, params.workspaceId);
+  const stored = await loadAiRunById(runId, params.workspaceId);
   const usage = params.actor.id
     ? await getDailyAiUsage(params.actor.id, params.actor.aiDailyLimit)
     : undefined;

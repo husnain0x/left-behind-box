@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { uuidPattern } from "@/lib/claims";
 import { database } from "@/lib/database";
 import { canUseAiMatching } from "@/lib/staff-roles";
 import { getStaff } from "@/lib/staff-session";
@@ -30,9 +31,18 @@ export async function GET(request: NextRequest) {
     params.push(mode);
     where.push(`m.mode = $${params.length}`);
   }
-  if (reportId && /^[0-9a-f-]{36}$/i.test(reportId)) {
+  if (reportId) {
+    if (!uuidPattern.test(reportId)) return NextResponse.json({ error: "Invalid report reference." }, { status: 400 });
     params.push(reportId);
     where.push(`m.report_id = $${params.length}`);
+  }
+  const runId = sp.get("run");
+  if (runId) {
+    if (!uuidPattern.test(runId)) {
+      return NextResponse.json({ error: "Invalid run reference." }, { status: 400 });
+    }
+    params.push(runId);
+    where.push(`m.id = $${params.length}`);
   }
   if (q) {
     params.push(`%${q}%`);
@@ -42,7 +52,7 @@ export async function GET(request: NextRequest) {
       OR lower(r.description) LIKE $${idx}
       OR lower(r.category) LIKE $${idx}
       OR lower(m.model_name) LIKE $${idx}
-      OR EXISTS (SELECT 1 FROM ai_match_candidates c WHERE c.run_id = m.id AND lower(c.item_id) LIKE $${idx})
+      OR EXISTS (SELECT 1 FROM ai_match_candidates c WHERE c.workspace_id = m.workspace_id AND c.run_id = m.id AND lower(c.item_id) LIKE $${idx})
     )`);
   }
 
@@ -53,7 +63,7 @@ export async function GET(request: NextRequest) {
       db.query<{ total: number }>(
         `SELECT count(*)::int AS total
          FROM ai_match_runs m
-         JOIN lost_reports r ON r.id = m.report_id
+         JOIN lost_reports r ON r.id = m.report_id AND r.workspace_id = m.workspace_id
          WHERE ${whereSql}`,
         params,
       ),
@@ -75,7 +85,7 @@ export async function GET(request: NextRequest) {
                 r.matched_item_id AS "matchedItemId",
                 COALESCE(cands.items, '[]'::json) AS candidates
          FROM ai_match_runs m
-         JOIN lost_reports r ON r.id = m.report_id
+         JOIN lost_reports r ON r.id = m.report_id AND r.workspace_id = m.workspace_id
          LEFT JOIN LATERAL (
            SELECT json_agg(
              json_build_object(
@@ -102,9 +112,9 @@ export async function GET(request: NextRequest) {
              ) ORDER BY c.rank ASC
            ) AS items
            FROM ai_match_candidates c
-           JOIN found_items fi ON fi.id = c.item_id
+           JOIN found_items fi ON fi.id = c.item_id AND fi.workspace_id = c.workspace_id
            LEFT JOIN rooms rm ON rm.id = fi.room_id
-           WHERE c.run_id = m.id
+           WHERE c.workspace_id = m.workspace_id AND c.run_id = m.id
          ) cands ON true
          WHERE ${whereSql}
          ORDER BY m.created_at DESC

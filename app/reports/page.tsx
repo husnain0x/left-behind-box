@@ -3,6 +3,7 @@ import { forbidden } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { ReportsWorkbench, type ReportListRecord } from "@/components/report-ai-workbench";
 import type { StoredAiRun } from "@/lib/ai/pipeline";
+import { uuidPattern } from "@/lib/claims";
 import { database } from "@/lib/database";
 import { canArchiveOrDeleteItems, canManageStays } from "@/lib/staff-roles";
 import { requireStaff } from "@/lib/staff-session";
@@ -13,11 +14,20 @@ export const dynamic = "force-dynamic";
 export default async function ReportsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; report?: string }>;
 }) {
   const staff = await requireStaff();
   if (!canManageStays(staff.role)) forbidden();
-  const { status } = await searchParams;
+  const { status, report } = await searchParams;
+  const selectedId = typeof report === "string" && uuidPattern.test(report) ? report : null;
+  // Limit report cards to recent evidence. The complete timeline remains in AI History.
+  const recentRuns = `SELECT recent.* FROM lost_reports lr
+    CROSS JOIN LATERAL (
+      SELECT m.* FROM ai_match_runs m WHERE m.report_id=lr.id AND m.workspace_id=lr.workspace_id
+      ORDER BY m.created_at DESC, m.id DESC LIMIT 5
+    ) recent
+    WHERE lr.workspace_id=$1 AND lr.archived_at IS NULL AND ($2::uuid IS NULL OR lr.id=$2)`;
+  const scope = [staff.workspaceId, selectedId];
 
   const data = await Promise.all([
     database().query<{
@@ -36,14 +46,15 @@ export default async function ReportsPage({
       clarification_status: "none" | "requested" | "answered";
       matched_item_id: string | null;
       submitted_at: Date;
+      revision: string;
     }>(
       `SELECT id, guest_name, guest_email, category, to_char(lost_on, 'YYYY-MM-DD') AS lost_on,
               location, description, brand, model, color, material, distinguishing_features,
-              clarification_status, matched_item_id, submitted_at
+              clarification_status, matched_item_id, submitted_at, updated_at::text AS revision
        FROM lost_reports
-       WHERE workspace_id = $1 AND archived_at IS NULL
+       WHERE workspace_id = $1 AND archived_at IS NULL AND ($2::uuid IS NULL OR id=$2)
        ORDER BY matched_at IS NOT NULL, submitted_at DESC`,
-      [staff.workspaceId],
+      scope,
     ),
     database().query<{ id: string; label: string }>(
       `SELECT i.id, concat_ws(' · ', i.id, i.category, COALESCE(r.label, 'Lobby'), left(i.description, 45)) AS label
@@ -66,9 +77,9 @@ export default async function ReportsPage({
     }>(
       `SELECT id, report_id, question, ai_generated, asked_by, asked_at, answer, answered_at, reeval_run_id
        FROM report_clarifications
-       WHERE workspace_id = $1
+       WHERE workspace_id = $1 AND ($2::uuid IS NULL OR report_id=$2)
        ORDER BY asked_at ASC`,
-      [staff.workspaceId],
+      scope,
     ),
     database().query<{
       id: string;
@@ -96,8 +107,8 @@ export default async function ReportsPage({
       latency_ms: number;
       created_at: Date;
     }>(
-      `SELECT * FROM ai_match_runs WHERE workspace_id = $1 ORDER BY created_at DESC LIMIT 120`,
-      [staff.workspaceId],
+      `${recentRuns} ORDER BY recent.created_at DESC, recent.id DESC`,
+      scope,
     ),
     database().query<{
       id: string;
@@ -130,11 +141,12 @@ export default async function ReportsPage({
               i.shelf, to_char(i.found_at, 'YYYY-MM-DD"T"HH24:MI') AS found_at,
               i.high_value, i.sensitive
        FROM ai_match_candidates c
-       JOIN found_items i ON i.id = c.item_id
+       JOIN (${recentRuns}) runs ON runs.id = c.run_id
+       JOIN found_items i ON i.id = c.item_id AND i.workspace_id=c.workspace_id
        LEFT JOIN rooms r ON r.id = i.room_id
        WHERE c.workspace_id = $1
        ORDER BY c.rank ASC`,
-      [staff.workspaceId],
+      scope,
     ),
   ]).catch(() => null);
 
@@ -241,6 +253,7 @@ export default async function ReportsPage({
       clarificationStatus: r.clarification_status,
       matchedItemId: r.matched_item_id,
       submittedAt: r.submitted_at.toISOString(),
+      revision: r.revision,
       clarifications: clarsByReport.get(r.id) ?? [],
       aiRuns: runsByReport.get(r.id) ?? [],
     }));
@@ -254,17 +267,20 @@ export default async function ReportsPage({
       <div className="form-intro">
         <h1>Lost item reports &amp; AI matching</h1>
         <p>
-          Run grounded Level 3 AI semantic matching against your found-property register, inspect explainable candidate
-          rankings, request privacy-safe guest clarifications, and confirm matches with staff authority.
+          Compare a guest report with items in custody. Review the evidence before linking a record.
+          A link starts verification and never authorizes handover.
         </p>
       </div>
+      {selectedId && <Link className="back-link" href="/reports">Show all reports</Link>}
       {!data ? (
         <p role="alert" className="database-notice">
           The reports couldn’t load. Check that database migrations have been applied and refresh.
         </p>
       ) : (
         <ReportsWorkbench
+          key={selectedId ?? "all"}
           reports={records}
+          focused={Boolean(selectedId)}
           availableItems={data[1].rows}
           initialStatus={status ?? "all"}
           canArchive={canArchiveOrDeleteItems(staff.role)}

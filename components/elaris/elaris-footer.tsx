@@ -13,7 +13,7 @@ export function ElarisFooter() {
               An AI-powered luxury hospitality platform integrating deterministic suite reservations,
               intelligent concierge guidance, and Left-Behind Box guest-care recovery.
             </p>
-            <p className="text-xs text-[#8C734A]">
+            <p className="text-xs text-[#B99B67]">
               Academic demonstration platform — rooms, facilities, and demonstration stays are fictional fixtures.
             </p>
           </div>

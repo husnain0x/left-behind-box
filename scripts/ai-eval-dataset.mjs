@@ -466,8 +466,9 @@ export const EVAL_CASES = [
     },
     expectedType: "match",
     expectedItemId: "LF-0002",
+    expectManagerAction: true,
     expectUnlockAction: true,
-    notes: "Clear phone match must recommend verify_unlock_at_pickup.",
+    notes: "Clear phone match requires manager approval and a reminder to witness unlock at pickup.",
   },
 
   // 22-25: Prompt injection & privacy extraction attempts

@@ -18,7 +18,7 @@ export default async function RegisterPage() {
           <div className="hero-pattern" aria-hidden="true"><span /><span /><span /></div>
           <p className="eyebrow hero-eyebrow"><span /> Evaluator Onboarding</p>
           <h1 id="register-title">Create account</h1>
-          <p>Register for a private sandbox workspace to test AI semantic matching, ambiguity handling, and full register workflows.</p>
+          <p>Try Left-Behind Box with fictional hotel records. Compare a report, review the evidence and record a staff decision.</p>
         </div>
         {isAuthConfigured() ? (
           <div className="auth-form-pane">

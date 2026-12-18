@@ -1,5 +1,6 @@
 "use client";
 
+import { MatchStatus } from "@/components/match-status";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
@@ -10,7 +11,6 @@ import {
   Copy,
   HelpCircle,
   History,
-  RefreshCw,
   Search,
   ShieldAlert,
   Sparkles,
@@ -19,7 +19,8 @@ import {
   Trash2,
   XCircle,
 } from "lucide-react";
-import { archiveOrDeleteReport, matchLostReport } from "@/app/report-actions";
+import { requiresSecureStorage } from "@/lib/item-safety";
+import { correctLostReport, archiveOrDeleteReport, matchLostReport } from "@/app/report-actions";
 import { MatchReportForm, StaffReportCreator } from "@/components/report-forms";
 import { Button } from "@/components/ui/button";
 import type { StoredAiRun } from "@/lib/ai/pipeline";
@@ -52,6 +53,7 @@ export interface ReportListRecord {
   clarificationStatus: "none" | "requested" | "answered";
   matchedItemId: string | null;
   submittedAt: string;
+  revision: string;
   clarifications: ReportClarificationEntry[];
   aiRuns: StoredAiRun[];
 }
@@ -59,17 +61,9 @@ export interface ReportListRecord {
 const ACTION_LABELS: Record<string, string> = {
   invite_to_claim: "Verify details & invite guest to claim",
   request_clarification: "Request privacy-safe guest clarification first",
-  verify_in_person_manager: "Require manager in-person verification (sensitive item)",
+  verify_in_person_manager: "Request manager approval before release",
   verify_unlock_at_pickup: "Invite to claim & confirm guest unlocks device at pickup (never ask for PIN)",
   manual_review: "Compare manually with hotel register & shelf",
-};
-
-const STATUS_BADGE: Record<string, { label: string; tone: string }> = {
-  match_suggested: { label: "AI match suggested", tone: "badge-match" },
-  ambiguous: { label: "Ambiguous — needs clarification", tone: "badge-ambiguous" },
-  no_reliable_match: { label: "No reliable match found", tone: "badge-neutral" },
-  insufficient_detail: { label: "Insufficient detail", tone: "badge-ambiguous" },
-  fallback_only: { label: "Non-AI lexical fallback", tone: "badge-fallback" },
 };
 
 const PAGE_SIZE = 6;
@@ -95,9 +89,14 @@ function ReportAiCard({
   const [clarifyBusy, setClarifyBusy] = useState(false);
   const [replyBusy, setReplyBusy] = useState(false);
   const [feedbackBusyId, setFeedbackBusyId] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
 
   const latestRun = runs[0] ?? null;
+  const fallback = latestRun?.analysisStatus === "fallback_only";
+  const noMatch = latestRun?.analysisStatus === "no_reliable_match";
+  const needsDetails = latestRun?.isAmbiguous || latestRun?.analysisStatus === "insufficient_detail";
   const openClarification = clarifications.find((c) => !c.answer) ?? null;
 
   async function runMatching(forceRefresh = false) {
@@ -120,11 +119,11 @@ function ReportAiCard({
         return;
       }
       setRuns((prev) => [data.run!, ...prev.filter((r) => r.id !== data.run!.id)]);
-      if (data.run.clarifyingQuestion) setClarifyDraft(data.run.clarifyingQuestion);
+      setClarifyDraft(data.run.clarifyingQuestion ?? "");
       if (data.run.cached) {
-        setInfoNotice("Returned cached AI analysis (report and custody inventory have not changed).");
+        setInfoNotice("Showing the saved result for this report and inventory.");
       } else if (data.run.mode === "manual_fallback") {
-        setInfoNotice(data.run.fallbackReason ?? "Showing non-AI keyword fallback results.");
+        setInfoNotice("Saved for manual review in AI History.");
       } else {
         setInfoNotice(`AI analysis saved (${data.run.modelName}, ${data.run.latencyMs} ms).`);
       }
@@ -213,6 +212,7 @@ function ReportAiCard({
   async function saveClarificationRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (clarifyBusy || !clarifyDraft.trim()) return;
+    const aiGenerated = latestRun?.mode === "ai" && latestRun.clarifyingQuestion === clarifyDraft.trim();
     setClarifyBusy(true);
     setError("");
     setInfoNotice("");
@@ -223,7 +223,7 @@ function ReportAiCard({
         body: JSON.stringify({
           question: clarifyDraft.trim(),
           sourceRunId: latestRun?.id ?? null,
-          aiGenerated: Boolean(latestRun?.clarifyingQuestion && latestRun.clarifyingQuestion === clarifyDraft.trim()),
+          aiGenerated,
         }),
       });
       const data = (await response.json()) as {
@@ -242,7 +242,7 @@ function ReportAiCard({
         {
           id: data.clarification!.id,
           question: data.clarification!.question,
-          aiGenerated: true,
+          aiGenerated,
           askedBy: "You",
           askedAt: data.clarification!.askedAt,
           answer: null,
@@ -296,7 +296,9 @@ function ReportAiCard({
         setRuns((prev) => [data.reevaluation!, ...prev]);
         setClarifyDraft(data.reevaluation.clarifyingQuestion ?? "");
         setInfoNotice(
-          data.reevaluation.ambiguityResolved
+          data.reevaluation.mode === "manual_fallback"
+            ? "Reply saved. AI unavailable. Review the keyword results manually."
+            : data.reevaluation.ambiguityResolved
             ? "Guest clarification saved and AI re-evaluation resolved the ambiguity!"
             : "Guest clarification saved and AI re-evaluation completed. Previous analysis preserved in history.",
         );
@@ -308,6 +310,27 @@ function ReportAiCard({
       setError("Could not record the guest’s reply.");
     } finally {
       setReplyBusy(false);
+    }
+  }
+
+  async function saveCorrection(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving) return;
+    setSaving(true);
+    setError("");
+    setInfoNotice("");
+    try {
+      const result = await correctLostReport(new FormData(event.currentTarget));
+      if (result.error) setError(result.error);
+      else {
+        setEditing(false);
+        setInfoNotice("Correction saved. The original details are kept in the audit record.");
+        router.refresh();
+      }
+    } catch {
+      setError("Could not save the correction. Try again.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -338,20 +361,16 @@ function ReportAiCard({
 
         <div className="report-header-actions">
           {!report.matchedItemId && (
-            <Button type="button" disabled={running} onClick={() => void runMatching(false)}>
+            <Button type="button" disabled={running || editing} onClick={() => void runMatching(Boolean(latestRun))}>
               <Sparkles aria-hidden="true" size={15} />
-              {running ? "Analyzing…" : latestRun ? "Run AI match" : "Analyze with AI"}
+              {running ? "Analyzing…" : latestRun ? "Re-run AI matching" : "Analyze with AI"}
             </Button>
           )}
-          {!report.matchedItemId && latestRun && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={running}
-              onClick={() => void runMatching(true)}
-              title="Bypass cache and run a fresh AI check"
-            >
-              <RefreshCw aria-hidden="true" size={14} />Re-run
+          {latestRun && (
+            <Button asChild variant="outline">
+              <Link href={`/ai-history?run=${latestRun.id}`}>
+                <History aria-hidden="true" size={15} />AI History
+              </Link>
             </Button>
           )}
           {canArchive && !confirmRemove && (
@@ -373,6 +392,29 @@ function ReportAiCard({
       )}
 
       {report.description && <p className="item-description report-desc">{report.description}</p>}
+      {!latestRun && !report.matchedItemId && !clarifications.length && (
+        editing ? (
+          <form className="report-correction" onSubmit={saveCorrection}>
+            <input type="hidden" name="report" value={report.id} />
+            <input type="hidden" name="revision" value={report.revision} />
+            <label className="field">Last seen at
+              <input required name="location" maxLength={120} defaultValue={report.location} />
+            </label>
+            {!requiresSecureStorage(report.category) && (
+              <label className="field">Description
+                <textarea required name="description" rows={3} maxLength={1000} defaultValue={report.description} />
+              </label>
+            )}
+            <p className="field-hint">Correct typos before analysis. The original details are retained. Omit private identifiers.</p>
+            <div className="review-buttons">
+              <Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save correction"}</Button>
+              <Button type="button" variant="outline" disabled={saving} onClick={() => setEditing(false)}>Cancel</Button>
+            </div>
+          </form>
+        ) : (
+          <Button type="button" variant="outline" disabled={running} onClick={() => setEditing(true)}>Edit report details</Button>
+        )
+      )}
 
       {(report.brand || report.model || report.color || report.material || report.distinguishingFeatures) && (
         <div className="attr-chip-list">
@@ -448,9 +490,7 @@ function ReportAiCard({
         <section className="ai-result-panel" aria-label="Latest AI matching analysis">
           <div className="ai-result-header">
             <div className="ai-status-row">
-              <span className={`ai-badge ${STATUS_BADGE[latestRun.analysisStatus]?.tone ?? "badge-neutral"}`}>
-                {STATUS_BADGE[latestRun.analysisStatus]?.label ?? latestRun.analysisStatus}
-              </span>
+              <MatchStatus run={latestRun} />
               {latestRun.ambiguityResolved && (
                 <span className="ai-badge badge-resolved">
                   <CheckCircle2 aria-hidden="true" size={13} /> Ambiguity resolved after clarification
@@ -465,36 +505,28 @@ function ReportAiCard({
                 <span className="ai-badge badge-ambiguous">Privacy guard sanitized question</span>
               )}
             </div>
-            <p className="ai-meta-line">
-              {latestRun.mode === "ai" ? "AI Model" : "Fallback"}: <strong>{latestRun.modelName}</strong> ·
-              Prompt <code>{latestRun.promptVersion}</code> · Retrieval: {latestRun.retrievalMode} ·
-              Evaluated {latestRun.candidatesEvaluated} items · {latestRun.latencyMs} ms
+            <details className="ai-meta-line">
+              <summary>Run details · {latestRun.candidatesEvaluated} items compared</summary>
+              {latestRun.modelName} · {latestRun.promptVersion} · {latestRun.retrievalMode} · {latestRun.latencyMs} ms
               {latestRun.cached ? " · Cached" : ""}
-            </p>
+            </details>
           </div>
 
-          {latestRun.mode === "manual_fallback" && (
-            <div className="fallback-banner" role="alert">
-              <AlertTriangle aria-hidden="true" size={18} />
-              <p>
-                <strong>Non-AI Fallback Results:</strong> {latestRun.fallbackReason ?? "AI provider unavailable."}
-                {" "}These suggestions use basic keyword overlap only—please verify manually.
-              </p>
-            </div>
-          )}
+          <div className="review-step">
+            <strong>{report.matchedItemId ? "Staff decision" : "Next staff action"}</strong>
+            {report.matchedItemId ? `Staff linked ${report.matchedItemId}. Verify ownership before release.`
+              : openClarification ? "Wait for the guest’s reply before deciding."
+              : needsDetails ? "Ask for a detail the guest can describe without seeing the hotel record."
+              : fallback ? "Compare the register manually. The AI provider did not complete this review."
+              : latestRun.recommendedOverallAction}
+            <p className="field-hint">Scores estimate similarity only. They cannot prove ownership. Only authorized staff can approve handover.</p>
+          </div>
 
-          <p className="ai-overall-action">
-            <strong>Recommended action:</strong> {latestRun.recommendedOverallAction}
-          </p>
-          <p className="field-hint">
-            Scores below are estimated similarity rankings grounded in your custody register—not ownership probabilities. Staff confirm every match.
-          </p>
-
-          {latestRun.isAmbiguous && (
+          {needsDetails && !report.matchedItemId && (
             <div className="ambiguity-box">
               <p>
                 <AlertTriangle aria-hidden="true" size={16} className="inline-icon" />{" "}
-                <strong>Ambiguity detected:</strong> {latestRun.ambiguityReason}
+                <strong>Needs clarification</strong> {latestRun.ambiguityReason ?? latestRun.recommendedOverallAction}
               </p>
               {!openClarification && !report.matchedItemId && (
                 <form className="clarify-draft-form" onSubmit={saveClarificationRequest}>
@@ -522,7 +554,7 @@ function ReportAiCard({
 
           {latestRun.candidates.length === 0 ? (
             <div className="empty-inline-box">
-              <p><strong>No plausible candidates found in current hotel custody.</strong> The system avoided forcing a weak match.</p>
+              <p><strong>{fallback ? "No keyword candidates" : "No reliable match"}</strong> · Keep the report open and check for new items later.</p>
             </div>
           ) : (
             <div className="candidate-list">
@@ -558,11 +590,11 @@ function ReportAiCard({
                     </p>
                   )}
 
-                  <p className="candidate-reason"><strong>Why suggested:</strong> {cand.reason}</p>
+                  <p className="candidate-reason"><strong>{fallback ? "Why it surfaced · Keyword review" : noMatch || needsDetails ? "Evidence to review" : "Why it matched"}</strong> {cand.reason}</p>
 
                   <div className="explain-grid">
                     <div>
-                      <span className="explain-label">Matching traits</span>
+                      <span className="explain-label">{fallback ? "Keyword evidence" : "Matching details"}</span>
                       {cand.matchingAttributes.length ? (
                         <ul className="chip-list chip-good">
                           {cand.matchingAttributes.map((m, i) => <li key={i}>{m}</li>)}
@@ -570,15 +602,15 @@ function ReportAiCard({
                       ) : <p className="field-hint">None noted</p>}
                     </div>
                     <div>
-                      <span className="explain-label">Conflicting traits</span>
+                      <span className="explain-label">Conflicts</span>
                       {cand.conflictingAttributes.length ? (
                         <ul className="chip-list chip-conflict">
                           {cand.conflictingAttributes.map((m, i) => <li key={i}>{m}</li>)}
                         </ul>
-                      ) : <p className="field-hint">No direct conflicts</p>}
+                      ) : <p className="field-hint">{fallback ? "Check manually" : "None reported"}</p>}
                     </div>
                     <div>
-                      <span className="explain-label">Missing info</span>
+                      <span className="explain-label">What’s missing</span>
                       {cand.missingInformation.length ? (
                         <ul className="chip-list chip-missing">
                           {cand.missingInformation.map((m, i) => <li key={i}>{m}</li>)}
@@ -588,7 +620,13 @@ function ReportAiCard({
                   </div>
 
                   <p className="candidate-next">
-                    <strong>Next step:</strong> {ACTION_LABELS[cand.recommendedNextAction] ?? cand.recommendedNextAction}
+                    <strong>Staff decision · </strong>
+                    {report.matchedItemId ? (report.matchedItemId === cand.itemId ? "Linked for verification" : "Another item linked")
+                      : cand.staffDecision === "rejected" ? "Rejected"
+                      : noMatch ? "Keep this report open"
+                      : needsDetails || openClarification ? "Clarify before linking"
+                      : fallback || cand.similarityScore < 50 ? "Compare manually before linking"
+                      : ACTION_LABELS[cand.recommendedNextAction] ?? cand.recommendedNextAction}
                     {" "}· <span className="field-hint">Keyword baseline: {cand.lexicalBaselineScore}/100</span>
                     {cand.embeddingSimilarity !== null && (
                       <span className="field-hint"> · Vector cosine: {Math.round(cand.embeddingSimilarity * 100)}%</span>
@@ -596,7 +634,7 @@ function ReportAiCard({
                   </p>
 
                   <div className="candidate-actions">
-                    {!report.matchedItemId && cand.staffDecision !== "rejected" && (
+                    {!report.matchedItemId && latestRun.analysisStatus === "match_suggested" && cand.similarityScore >= 50 && !needsDetails && !openClarification && cand.staffDecision === "pending" && (
                       <Button
                         type="button"
                         disabled={feedbackBusyId === cand.id}
@@ -652,12 +690,12 @@ function ReportAiCard({
           {runs.length > 1 && (
             <details className="prior-runs-box">
               <summary>
-                <History aria-hidden="true" size={14} className="inline-icon" /> Previous AI analyses for this report ({runs.length - 1})
+                <History aria-hidden="true" size={14} className="inline-icon" /> Recent analyses for this report ({runs.length - 1})
               </summary>
               <ul className="prior-runs-list">
                 {runs.slice(1).map((prev) => (
                   <li key={prev.id}>
-                    <strong>{prev.analysisStatus.replaceAll("_", " ")}</strong> · {prev.triggerType} ·{" "}
+                    <strong><MatchStatus run={prev} /></strong> · {prev.triggerType} ·{" "}
                     {prev.modelName} ({prev.promptVersion}) · Top candidate:{" "}
                     {prev.candidates[0]
                       ? `${prev.candidates[0].itemId} (${prev.candidates[0].similarityScore}/100)`
@@ -676,7 +714,9 @@ function ReportAiCard({
           <Link className="back-link" href={`/items?item=${report.matchedItemId}`}>
             Open matched item {report.matchedItemId} &amp; claim workflow →
           </Link>
-        ) : (
+        ) : openClarification ? (
+          <p className="field-hint">Record the guest’s reply before linking an item.</p>
+        ) : editing ? null : (
           <MatchReportForm reportId={report.id} items={availableItems} />
         )}
       </div>
@@ -687,11 +727,13 @@ function ReportAiCard({
 export function ReportsWorkbench({
   reports,
   availableItems,
+  focused = false,
   initialStatus = "all",
   canArchive,
 }: {
   reports: ReportListRecord[];
   availableItems: { id: string; label: string }[];
+  focused?: boolean;
   initialStatus?: string;
   canArchive: boolean;
 }) {
@@ -721,7 +763,7 @@ export function ReportsWorkbench({
 
   return (
     <div className="reports-workbench">
-      <StaffReportCreator />
+      {!focused && <StaffReportCreator />}
 
       <div className="filter-toolbar form-panel" role="search" aria-label="Filter lost reports">
         <label className="search-input-wrap">
@@ -773,7 +815,7 @@ export function ReportsWorkbench({
         <div className="report-card-list">
           {paged.map((report) => (
             <ReportAiCard
-              key={report.id}
+              key={`${report.id}-${report.matchedItemId ?? "open"}`}
               report={report}
               availableItems={availableItems}
               canArchive={canArchive}

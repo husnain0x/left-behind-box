@@ -13,7 +13,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ElarisBrandWordmark } from "@/components/elaris/brand-mark";
 import { ELARIS_SPRINGS } from "@/lib/motion/springs";
 
@@ -32,6 +32,7 @@ const PRIMARY_NAV = [
 ];
 
 const DISCOVER_ITEMS = [
+  { label: "Try Lost & Found Demo", href: "/register", desc: "Evaluator workspace with fictional records" },
   { label: "AI Reservation Concierge", href: "/reserve?mode=ai", desc: "Describe your stay in English, Urdu, or Roman Urdu" },
   { label: "About Élaris Hotels", href: "/about", desc: "Architectural heritage, quiet luxury, and intelligent care" },
   { label: "Concierge & Contact", href: "/contact", desc: "24-hour guest services and arrival assistance" },
@@ -48,6 +49,8 @@ export function ElarisHeader({ guest }: { guest: NavGuest | null }) {
   const [signingOut, setSigningOut] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const reduceMotion = useReducedMotion();
   const isHome = pathname === "/";
   const showAnnouncement = !bannerDismissed && !scrolled && !pathname.startsWith("/guest");
 
@@ -66,6 +69,7 @@ export function ElarisHeader({ guest }: { guest: NavGuest | null }) {
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (menuButton.current?.getAttribute("aria-expanded") === "true") menuButton.current.focus();
         setDiscoverOpen(false);
         setMobileOpen(false);
       }
@@ -256,7 +260,9 @@ export function ElarisHeader({ guest }: { guest: NavGuest | null }) {
             <button
               type="button"
               onClick={() => setMobileOpen((v) => !v)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[#D4AF37]/30 bg-[#121212]/85 text-[#F8F4E9]"
+              ref={menuButton}
+              aria-controls={mobileOpen ? "hotel-navigation" : undefined}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-[#D4AF37]/30 bg-[#121212]/85 text-[#F8F4E9]"
               aria-expanded={mobileOpen}
               aria-label={mobileOpen ? "Close menu" : "Open navigation menu"}
             >
@@ -270,14 +276,17 @@ export function ElarisHeader({ guest }: { guest: NavGuest | null }) {
       <AnimatePresence>
         {mobileOpen && (
           <motion.div
-            initial={{ opacity: 0, y: -8 }}
+            id="hotel-navigation"
+            initial={reduceMotion ? false : { opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            transition={ELARIS_SPRINGS.modal}
-            className="lg:hidden max-h-[calc(100dvh-60px)] overflow-y-auto border-t border-[#D4AF37]/25 bg-[#0A0A0A]/98 backdrop-blur-xl shadow-2xl"
+            transition={reduceMotion ? { duration: 0 } : ELARIS_SPRINGS.modal}
+            className="lg:hidden max-h-[calc(100dvh-116px)] overscroll-contain overflow-y-auto border-t border-[#D4AF37]/25 bg-[#0A0A0A]/98 backdrop-blur-xl shadow-2xl"
           >
             <div className="elaris-container py-4 flex flex-col gap-1.5">
               {[
+                { label: "Try Lost & Found Demo", href: "/register" },
+                { label: "Staff & evaluator sign in", href: "/login" },
                 ...PRIMARY_NAV,
                 { label: "AI Reservation Concierge", href: "/reserve?mode=ai" },
                 { label: "About Élaris", href: "/about" },
@@ -288,6 +297,7 @@ export function ElarisHeader({ guest }: { guest: NavGuest | null }) {
                   <Link
                     key={item.href}
                     href={item.href}
+                    aria-current={active ? "page" : undefined}
                     onClick={() => setMobileOpen(false)}
                     className={`min-h-[44px] flex items-center justify-between px-3.5 rounded-md text-sm font-medium transition-colors ${
                       active

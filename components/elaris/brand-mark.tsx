@@ -35,8 +35,8 @@ export function ElarisMonogram({ size = 34, className = "" }: { size?: number; c
 
 export function ElarisBrandWordmark({ href = "/" }: { href?: string }) {
   return (
-    <Link href={href} className="inline-flex items-center gap-2.5 group" aria-label="Élaris Hotels home">
-      <ElarisMonogram size={34} />
+    <Link href={href} className="inline-flex items-center gap-2.5 group" title="Élaris Hotels home">
+      <span aria-hidden="true"><ElarisMonogram size={34} /></span>
       <span className="flex flex-col leading-none">
         <span className="elaris-serif text-[1.28rem] font-medium tracking-[0.22em] text-[#F8F4E9] group-hover:text-[#E8CF91] transition-colors">
           ÉLARIS

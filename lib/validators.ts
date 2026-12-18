@@ -164,7 +164,7 @@ export const aiMatchRequestSchema = z.object({
 
 export const aiFeedbackSchema = z.object({
   candidateId: z.string().uuid("Invalid candidate ID."),
-  decision: z.enum(["pending", "confirmed", "rejected"]).optional(),
+  decision: z.literal("rejected").optional(),
   useful: z.boolean().optional(),
   note: z.string().trim().max(500, "Feedback note must be 500 characters or fewer.").optional().nullable(),
 });
