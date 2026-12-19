@@ -127,10 +127,10 @@ erDiagram
 
 ## 8. Main Screen Layouts (Mobile-First 360px & Desktop)
 
-- **Homepage** uses an obsidian and brass hotel theme. Try Lost & Found Demo opens evaluator registration. Guest accounts and reservations have their own actions.
-- **Operations Dashboard (`/dashboard`):** Hero banner with quick actions, 6 clickable KPI summary cards, 4-metric AI insights strip, 2-column SVG charts (Category distribution, Custody status, 14-day activity trend), and chronological recent activity list.
+- **Guest website** opens with the Mountain collection in light mode. Dark mode shows the Heritage collection. **Try Lost & Found Demo** opens `/register`. Booking and guest accounts use separate routes. See the [desktop and mobile captures](../README.md#guest-and-staff-portals).
+- **Operations dashboard** (`/dashboard`) shows activity, custody and AI metrics. Staff can switch between a light cobalt interface and a dark midnight interface with gold accents. The [theme switch](../components/portal-theme.tsx) stores guest and staff choices independently for one year in `elaris-guest-theme` and `elaris-staff-theme`. Both default to light.
 - **Found Items Register (`/items`):** Search + category + status filter toolbar, paginated responsive table (switches to 2-column mobile cards at `<760px`), detail modal with photo, structured attributes, edit form, controlled archive/delete confirmation, QR label link, and guest claim workflow.
-- **Reports & AI** uses the ivory and forest-green portal. Staff can correct a draft, analyze the report, review supporting facts and gaps, request clarification or make a manual comparison. The report shows the latest five runs. AI History provides the full list and links back to the relevant report.
+- **Reports & AI** presents the next action, matching evidence, missing details and a separate staff decision. In dark mode, a case queue appears on wide screens (at least 1260 px) when multiple reports are available. The [mobile layout](../app/themes.css) keeps the report controls sticky. Staff can correct a draft, analyze the report, review supporting facts and gaps, request clarification or make a manual comparison. The report shows the latest five runs. AI History provides the full list and links back to the relevant report.
 - **AI Matching History (`/ai-history`):** Searchable, filterable, paginated ledger of all past AI runs with model/prompt badges, ambiguity-resolved tags, and feedback toggles.
 - **Guest Public Flows (`/report`, `/report/status`, `/claim`, `/privacy`):** Single-column focused mobile-friendly forms with zero navigation clutter and strict anti-leakage responses.
 

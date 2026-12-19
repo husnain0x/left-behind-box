@@ -1,4 +1,7 @@
 # Élaris Hotels — Project Extreme
+
+> This document records the earlier hotel design. See the [current guest and staff themes](../README.md#guest-and-staff-portals) for the interface in the deployed application.
+
 ## Luxury Experience, Customer Conversion, Dynamic Pricing, Offers, Guided Reservations & Hosted Sandbox Payments
 
 ---
@@ -81,11 +84,8 @@ Strictly additive and idempotent (verified 2/2 consecutive passes on `/neondb`; 
 
 ---
 
-## 7. Production Deployment, Backup, Rollback & Commercial Governance
+## 7. Deployment and demo restrictions
 
-1. **Public Production Live:** Deployed publicly to https://left-behind-box.vercel.app (code promotion merge `834881c`, deployment `dpl_4Su9T2Bnc315mhhDXyqK8npXvnFC`) after verifying a 38-table logical production backup (`%LOCALAPPDATA%\LeftBehindBox\classroom\before-012-elaris-extreme-prod-verified.json`, `262 KB`) and 2/2 idempotent passes of additive Migration `012` on `/left_behind_box_classroom`.
-2. **Preserved Production Integrity:** `staff_users: 4 -> 4` (identical SHA-256 password hash fingerprint `c8b443e2c76e0894...`), `guest_stays: 8 -> 8`, `found_items: 18 -> 18`, `lost_reports: 10 -> 10`, `ai_match_runs: 2 -> 2`, `rooms: 11 -> 11`. Verified live production logins & RBAC for Housekeeping, Front Desk, and Manager, plus live Gemini inference on BOTH AI Engine #1 (`res-v2.0`, `5,499 ms`) and AI Engine #2 (Left-Behind Box, `LF-0006`, `1,174 ms`).
-3. **Rollback Plan:** Because Migration `012-elaris-extreme.sql` is 100% additive, Production can roll back in 1 click to `dpl_23pLdGZNZKoY7zcEyMYRf7dymgLA` (Élaris v1) or `dpl_GY7UivHp6vq9BbZcfwrFdcM1Z2HN` (original Left-Behind Box).
-4. **Commercial Governance (Sandbox & Demo Mode Active):**
-   - All rates (`PKR 42,000`–`PKR 215,000`) and all 7 promotional offers remain clearly labeled **Demonstration Mode**.
-   - All online checkout flows remain strictly in **Sandbox / Test Mode** (`SAFEPAY_LIVE_ENABLED=false`) until commercial pricing and merchant onboarding credentials are explicitly approved.
+The earlier release included a database migration and checks for existing account and reservation integrity. The [current release checks](REVISION_QA.md#current-portal-checks) cover the redesigned portals.
+
+Rates and promotions are examples for a fictional hotel. Hosted payments remain in sandbox mode. Real transactions require separate commercial approval and merchant setup.

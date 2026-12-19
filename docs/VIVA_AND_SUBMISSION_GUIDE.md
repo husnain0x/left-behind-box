@@ -6,9 +6,9 @@
    - A single TypeScript project hosts both React Server/Client Components and Node.js API Route Handlers/Server Actions, eliminating CORS issues, keeping secrets server-side, and deploying natively to Vercel.
    - PostgreSQL (Neon) enforces strict data integrity (foreign keys, `btree_gist` non-overlapping room stay constraints, unique handover lock per item, transactional dispute locking) while storing cached semantic embeddings in `jsonb` (`found_items.embedding_json`).
 2. **Why `workspace_id` Tenant Isolation + `sandbox` Role?**
-   - The instructor requires anyone opening the live Vercel URL to register a new account and test every feature, while proving User B cannot access User A’s data (`TC-11`).
+   - Demonstrate the [evaluator walkthrough](../README.md#try-the-headset-case) in a fresh workspace. Integration test `TC-07` checks isolation between accounts and denial of Manager access.
    - At the same time, real hotel staff records (`hotel-main`) must never be exposed to arbitrary public sign-ups.
-   - Solution: Public `/register` creates a `sandbox` user with an isolated `workspace_id = 'user:<id>'` pre-loaded with fictional hotel sample items. Every query filters strictly by `workspace_id`, so evaluators test the complete app safely while hotel staff roles (`housekeeping`, `front_desk`, `manager`) remain completely protected.
+   - Public `/register` creates a `sandbox` account with its own workspace and fictional sample items. The server scopes records by workspace and checks role permissions. If the instructor requires a pre-created test login under section 16.1, arrange access privately using a dedicated evaluator account. Keep credentials out of the repository.
 3. **Walkthrough: Click to Database on AI Semantic Matching (7-Stage Pipeline)**
    - **Stage 1 (Input):** Staff clicks **Analyze with AI** on a lost report (`/reports` -> `POST /api/ai/match`).
    - **Stage 2 (Validate):** Server checks session, role (`canUseAiMatching`), workspace ownership, Zod input schema, daily user AI quota (`ai_usage_log`), SHA-256 cache (`ai_match_runs.input_hash`), and prompt-injection patterns.
