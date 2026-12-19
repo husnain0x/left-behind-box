@@ -265,10 +265,9 @@ export default async function ReportsPage({
         <ArrowLeft aria-hidden="true" size={17} /> Dashboard
       </Link>
       <div className="form-intro">
-        <h1>Lost item reports &amp; AI matching</h1>
+        <h1>Reports &amp; AI</h1>
         <p>
-          Compare a guest report with items in custody. Review the evidence before linking a record.
-          A link starts verification and never authorizes handover.
+          Review each match before linking. Only staff can authorize handover after verification.
         </p>
       </div>
       {selectedId && <Link className="back-link" href="/reports">Show all reports</Link>}

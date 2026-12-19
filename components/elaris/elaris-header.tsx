@@ -8,13 +8,13 @@ import {
   ChevronDown,
   LogOut,
   Menu,
-  Sparkles,
+  ArrowUpRight,
   Tag,
   UserRound,
   X,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ElarisBrandWordmark } from "@/components/elaris/brand-mark";
+
 import { ELARIS_SPRINGS } from "@/lib/motion/springs";
 
 interface NavGuest {
@@ -51,7 +51,7 @@ export function ElarisHeader({ guest }: { guest: NavGuest | null }) {
 
   const menuButton = useRef<HTMLButtonElement>(null);
   const reduceMotion = useReducedMotion();
-  const isHome = pathname === "/";
+
   const showAnnouncement = !bannerDismissed && !scrolled && !pathname.startsWith("/guest");
 
   useEffect(() => {
@@ -95,10 +95,10 @@ export function ElarisHeader({ guest }: { guest: NavGuest | null }) {
     }
   }
 
-  const solidHeader = scrolled || !isHome || mobileOpen;
+
 
   return (
-    <header className="fixed inset-x-0 top-0 z-50">
+    <header className="hotel-mast fixed inset-x-0 top-0 z-50" data-scrolled={scrolled}>
       {/* Slim Luxury Promotional Announcement Bar (collapses smoothly on scroll) */}
       <AnimatePresence initial={false}>
         {showAnnouncement && (
@@ -106,8 +106,8 @@ export function ElarisHeader({ guest }: { guest: NavGuest | null }) {
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.22 }}
-            className="overflow-hidden border-b border-[#D4AF37]/20 bg-[#0A0A09]/95 backdrop-blur-md"
+            transition={{ duration: reduceMotion ? 0 : 0.22 }}
+            className="mast-offer overflow-hidden"
           >
             <div className="elaris-container flex min-h-[34px] items-center justify-between gap-2 py-1 text-[0.72rem] text-[#D8D1C3]">
               <Link
@@ -128,7 +128,7 @@ export function ElarisHeader({ guest }: { guest: NavGuest | null }) {
                 type="button"
                 onClick={() => setBannerDismissed(true)}
                 aria-label="Dismiss announcement"
-                className="inline-flex h-6 w-6 items-center justify-center rounded text-[#A89F8E] hover:text-[#F8F4E9] shrink-0"
+                className="inline-flex h-6 w-6 items-center justify-center rounded text-[#c0d6d3] hover:text-[#F8F4E9] shrink-0"
               >
                 <X size={13} />
               </button>
@@ -137,19 +137,11 @@ export function ElarisHeader({ guest }: { guest: NavGuest | null }) {
         )}
       </AnimatePresence>
 
-      {/* Main Intelligent Navigation Bar */}
-      <div
-        className={`transition-all duration-300 ${
-          solidHeader
-            ? "bg-[#0B0B0B]/98 lg:bg-[#0B0B0B]/94 lg:backdrop-blur-md border-b border-[#D4AF37]/20 shadow-[0_12px_40px_rgba(0,0,0,0.58)]"
-            : "bg-gradient-to-b from-[#080808]/90 via-[#080808]/55 to-transparent border-b border-transparent"
-        }`}
-      >
-        <div className="elaris-container flex h-[60px] lg:h-[72px] items-center justify-between gap-3">
-          <ElarisBrandWordmark href="/" />
-
+      <div className="mast-paper">
+        <div className="elaris-container mast-line">
+          <Link href="/" className="hotel-signature">ÉLARIS <small>HOTELS</small></Link>
           {/* Desktop Navigation */}
-          <nav className="hidden lg:flex items-center gap-6" aria-label="Primary hotel navigation">
+          <nav className="hidden lg:flex items-center gap-5" aria-label="Primary hotel navigation">
             {PRIMARY_NAV.map((item) => {
               const active = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
               return (
@@ -157,7 +149,7 @@ export function ElarisHeader({ guest }: { guest: NavGuest | null }) {
                   key={item.href}
                   href={item.href}
                   className="elaris-nav-link"
-                  data-active={active ? "true" : undefined}
+                  aria-current={active ? "page" : undefined} data-active={active ? "true" : undefined}
                 >
                   {item.label}
                 </Link>
@@ -189,7 +181,7 @@ export function ElarisHeader({ guest }: { guest: NavGuest | null }) {
                     exit={{ opacity: 0, y: 6, scale: 0.98 }}
                     transition={ELARIS_SPRINGS.modal}
                     role="menu"
-                    className="absolute right-0 mt-2 w-80 rounded-md border border-[#D4AF37]/30 bg-[#10100F]/98 p-2 shadow-[0_24px_64px_rgba(0,0,0,0.75)] backdrop-blur-xl"
+                    className="absolute right-0 mt-2 w-80 rounded-md border border-[#D4AF37]/30 bg-[#0c3332] p-2 shadow-[0_24px_64px_rgba(0,0,0,0.75)] backdrop-blur-xl"
                   >
                     {DISCOVER_ITEMS.map((sub) => (
                       <Link
@@ -200,7 +192,7 @@ export function ElarisHeader({ guest }: { guest: NavGuest | null }) {
                         className="block rounded px-3.5 py-2.5 hover:bg-[#D4AF37]/10 transition-colors"
                       >
                         <p className="text-sm font-medium text-[#F8F4E9]">{sub.label}</p>
-                        <p className="text-[0.72rem] text-[#A89F8E] mt-0.5">{sub.desc}</p>
+                        <p className="text-[0.72rem] text-[#c0d6d3] mt-0.5">{sub.desc}</p>
                       </Link>
                     ))}
                   </motion.div>
@@ -209,60 +201,21 @@ export function ElarisHeader({ guest }: { guest: NavGuest | null }) {
             </div>
           </nav>
 
-          {/* Desktop Action Cluster */}
-          <div className="hidden lg:flex items-center gap-2.5">
-            <Link
-              href="/reserve"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#D4AF37]/45 bg-[#151411]/85 px-4 py-2 text-xs font-medium text-[#E8CF91] hover:border-[#D4AF37] hover:bg-[#D4AF37]/15 transition-colors"
-            >
-              <Sparkles size={13} className="text-[#D4AF37]" />
-              Reserve
-            </Link>
-
+          <div className="mast-tools">
             {guest ? (
               <>
-                <Link
-                  href="/guest"
-                  className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#151412]/90 px-3.5 py-2 text-xs font-medium text-[#F8F4E9] hover:border-[#D4AF37] hover:text-[#E8CF91] transition-colors"
-                >
-                  <UserRound size={14} className="text-[#D4AF37]" />
-                  <span className="max-w-[110px] truncate">{guest.name}</span>
-                </Link>
-                <Link href="/guest/bookings" className="elaris-btn-pill-gold">
-                  <CalendarCheck size={14} />
-                  My Stays
-                </Link>
-                <button
-                  type="button"
-                  onClick={handleGuestSignOut}
-                  disabled={signingOut}
-                  aria-label="Sign out of guest account"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#F8F4E9]/20 text-[#D8D1C3] hover:border-[#D4AF37] hover:text-[#E8CF91] transition-colors"
-                >
-                  <LogOut size={14} />
-                </button>
+                <Link href="/guest" className="mast-user" aria-label={guest.name}><UserRound size={16}/><span>{guest.name}</span></Link>
+                <Link href="/guest/bookings" className="mast-user"><CalendarCheck size={16}/> My stays</Link>
+                <button type="button" className="mast-user" disabled={signingOut} onClick={handleGuestSignOut} aria-label="Sign out of guest account"><LogOut size={16}/></button>
               </>
-            ) : (
-              <Link href="/guest/login" className="elaris-btn-pill-gold">
-                Sign In
-              </Link>
-            )}
-          </div>
-
-          {/* Compact Mobile Controls (minimal height, clear 44px touch targets) */}
-          <div className="flex lg:hidden items-center gap-2">
-            <Link
-              href="/reserve"
-              className="inline-flex min-h-[36px] items-center rounded-full bg-[#D4AF37] px-3.5 text-xs font-semibold text-[#0D0D0D]"
-            >
-              Reserve
-            </Link>
+            ) : <Link href="/guest/login" className="mast-user"><UserRound size={16}/>Sign in</Link>}
+            <Link href="/reserve" className="ink-action">Book a stay <ArrowUpRight /></Link>
             <button
               type="button"
               onClick={() => setMobileOpen((v) => !v)}
               ref={menuButton}
               aria-controls={mobileOpen ? "hotel-navigation" : undefined}
-              className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-[#D4AF37]/30 bg-[#121212]/85 text-[#F8F4E9]"
+              className="mast-menu lg:hidden"
               aria-expanded={mobileOpen}
               aria-label={mobileOpen ? "Close menu" : "Open navigation menu"}
             >
@@ -276,12 +229,12 @@ export function ElarisHeader({ guest }: { guest: NavGuest | null }) {
       <AnimatePresence>
         {mobileOpen && (
           <motion.div
-            id="hotel-navigation"
+            id="hotel-navigation" data-lenis-prevent=""
             initial={reduceMotion ? false : { opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={reduceMotion ? { duration: 0 } : ELARIS_SPRINGS.modal}
-            className="lg:hidden max-h-[calc(100dvh-116px)] overscroll-contain overflow-y-auto border-t border-[#D4AF37]/25 bg-[#0A0A0A]/98 backdrop-blur-xl shadow-2xl"
+            className="lg:hidden max-h-[calc(100dvh-116px)] overscroll-contain overflow-y-auto border-t border-[#D4AF37]/25 bg-[#103e3a] backdrop-blur-xl shadow-2xl"
           >
             <div className="elaris-container py-4 flex flex-col gap-1.5">
               {[

@@ -1,0 +1,174 @@
+/* A daylight palette for the hotel entrance, with a common masthead across guest routes. */
+.elaris-shell {
+  --ink:#113e3c;
+  --ocean:#0d5650;
+  --paper:#faf8f2;
+  --copper:#906132;
+  --edge:#d8d6c9;
+  --display:var(--font-cormorant), "Instrument Serif",Georgia,serif;
+}
+.hotel-mast, .edition { color:var(--ink); color-scheme:light; font-family:"DM Sans Variable",sans-serif; }
+.hotel-mast :focus-visible,.edition :focus-visible {outline:3px solid #ad652d;outline-offset:4px}
+.hotel-mast .mast-offer {background:#103b38;color:white}
+.mast-offer .elaris-container {justify-content:center;position:relative}
+.mast-offer button {position:absolute;right:0;color:white}
+.mast-offer a {max-width:calc(100% - 32px);color:#f4ece0}
+.mast-paper {background:var(--paper);border-bottom:1px solid var(--edge)}
+.mast-line {display:flex;align-items:center;justify-content:space-between;gap:14px;height:82px;transition:height .25s}
+[data-scrolled=true] .mast-line {height:68px}
+.hotel-signature {display:grid;text-align:center;font:600 31px/.9 var(--display);letter-spacing:.13em;justify-items:center}
+.hotel-signature small {font:600 9px/1 "DM Sans Variable",sans-serif;letter-spacing:.46em;color:var(--copper);margin-top:8px}
+.mast-line .elaris-nav-link {font-weight:550;font-size:14px;color:var(--ink);min-height:44px}
+.mast-line .elaris-nav-link::after {background:var(--copper);bottom:3px}
+.mast-line .elaris-nav-link:hover,.mast-line .elaris-nav-link[data-active] {color:var(--copper)}
+.mast-tools,.mast-user,.stay-links,.text-action,.ink-action,.recovery-band a,.section-heading,.room-heading,.room-heading span {display:flex;align-items:center;gap:12px}
+.mast-tools {gap:18px}
+.mast-user {gap:6px;font-size:14px;font-weight:550;min-height:44px}
+.mast-user span {max-width:78px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.mast-user:hover,.text-action:hover {text-decoration:underline;text-underline-offset:5px}
+.ink-action,.text-action,.recovery-band a {min-height:48px;font-weight:600;font-size:15px;justify-content:center;width:fit-content}
+.ink-action,.recovery-band a {background:var(--ink);padding:14px 24px;color:white;border-radius:5px;gap:22px;transition:background .2s,box-shadow .2s}
+.ink-action:hover {background:var(--ocean);box-shadow:0 6px 20px #113e3c20}
+.ink-action svg,.text-action svg,.recovery-band a svg {width:18px;height:18px;transition:transform .25s}
+.ink-action:hover svg,.recovery-band a:hover svg {transform:translateX(3px)}
+.text-action {gap:8px}
+.mast-tools .ink-action {min-height:44px;padding:11px 18px;font-size:14px;gap:14px}
+.mast-menu {width:44px;height:44px}
+.mast-menu svg {margin:auto;width:24px;height:24px}
+.edition {background:var(--paper);padding-top:116px}
+.edition-width {width:min(89%,1280px);margin:auto}
+.stay-intro {position:relative;display:grid;grid-template-columns:45% 55%;max-width:1680px;margin:auto;padding:34px 3.5% 42px 6%;align-items:center}
+.stay-copy {padding:30px 3% 30px 0;z-index:1}
+.folio,.recovery-title>p {font-weight:650;font-size:12px;letter-spacing:.22em;text-transform:uppercase;display:flex;align-items:center;gap:15px;color:var(--copper)}
+.folio:before {content:"";width:46px;height:1px;background:currentColor}
+.stay-copy h1 {font:500 clamp(70px,7.25vw,118px)/.95 var(--display);letter-spacing:-.052em;margin:26px 0}
+.stay-copy h1 em {font-weight:400;color:var(--ocean);white-space:nowrap}
+.stay-blurb {font-size:clamp(16px,1.22vw,20px);line-height:1.65;max-width:365px;color:#485c57}
+.stay-links {gap:clamp(16px,2.2vw,40px);margin-top:32px;flex-wrap:wrap}
+.sun-seal {position:absolute;color:#ad7944;top:7%;left:46%;width:clamp(60px,6.7vw,114px);pointer-events:none}
+.stay-gallery {position:relative;min-width:0;height:clamp(440px,37vw,610px);--curve:clamp(180px,17vw,280px)}
+.stay-gallery:before {content:"";position:absolute;inset:-10px 10px 10px -10px;border:1px solid #be996d;border-width:1px 0 0 1px;border-radius:var(--curve) 0 0 0}
+.stay-frame {height:100%;isolation:isolate;overflow:hidden;border-radius:var(--curve) 6px 6px 6px;background:#d2c5b2;position:relative}
+.stay-reel {display:flex;height:100%;touch-action:pan-y pinch-zoom}
+.stay-slide {flex:0 0 100%;position:relative}
+.stay-slide img {object-fit:cover}
+.stay-frame:after {content:"";inset:55% 0 0;position:absolute;background:linear-gradient(transparent,rgba(10,24,21,.82));pointer-events:none}
+.stay-caption {position:absolute;display:flex;gap:10px;align-items:center;inset:auto 28px 26px;color:white;pointer-events:none}
+.stay-caption span {display:flex;align-items:center;gap:18px;font-size:15px;font-weight:500;margin-right:auto}
+.stay-caption small {font-size:12px;font-variant-numeric:tabular-nums;letter-spacing:.12em;padding-right:18px;border-right:1px solid #ffffff88}
+.stay-caption button,.room-cover span {pointer-events:auto;border:1px solid #ffffffb3;border-radius:50%;width:46px;height:46px;display:grid;place-items:center;background:#0b252448}
+.stay-caption svg {width:20px}
+.stay-caption button:hover,.room-cover:hover span {background:var(--paper);color:var(--ink)}
+.stay-caption button:focus-visible,.recovery-band a:focus-visible {outline-color:white}
+.edition .recovery-band {display:flex;align-items:center;gap:clamp(20px,2vw,34px);padding:30px max(6%,(100% - 1280px)/2);color:white;background:#103c39;position:relative;isolation:isolate;overflow:hidden}
+.recovery-band:before,.seasonal:before {content:"";position:absolute;inset:0;z-index:-1;background:repeating-radial-gradient(ellipse 360px 180px at 86% 170%,transparent 0 15px,#a2d3bb18 15.5px 16px);mask-image:linear-gradient(90deg,transparent 40%,black)}
+.folio-icon {border:1px solid #d7bb8a88;color:#f1ce96;border-radius:50%;width:72px;height:72px;flex:none;display:grid;place-items:center}
+.recovery-title>p {font-size:11px;letter-spacing:.18em;color:#f0ce99}
+.recovery-title h2 {font:500 clamp(29px,2.65vw,45px)/1.18 var(--display);letter-spacing:-.025em;white-space:nowrap;margin-top:5px}
+.recovery-copy {border-left:1px solid #ffffff48;padding-left:2.6vw;margin-left:1vw;color:#e0ebe6;font-size:15px;max-width:490px;line-height:1.65}
+.recovery-band a {margin-left:auto;background:#f6e7c9;color:#103632;white-space:nowrap;flex:none}
+.recovery-band a:hover {background:white}
+.booking-paper {background:#efede4;padding:44px 0 54px}
+.section-heading,.room-heading {justify-content:space-between;flex-wrap:wrap}
+.section-heading {margin-bottom:22px;align-items:baseline}
+.section-heading>span,.room-heading+p,.offer-list p,.guest-care p {color:#4b6059;font-size:15px}
+.section-heading h2,.guest-care h2 {font:500 clamp(38px,4vw,68px)/1.08 var(--display);letter-spacing:-.035em}
+#availability {scroll-margin:112px;font-size:clamp(35px,3.3vw,50px)}
+.booking-line {background:white;display:grid;grid-template-columns:1fr 1fr .68fr .68fr 1.2fr auto;align-items:center;gap:12px;padding:20px;border-radius:9px;border:1px solid var(--edge)}
+.booking-line label {min-width:0;display:grid;gap:6px;text-transform:uppercase;letter-spacing:.11em;color:#62563e;font-size:11px;font-weight:650;padding-right:12px;border-right:1px solid var(--edge)}
+.booking-line label:last-of-type {border:0}
+.booking-line :is(input,select) {min-width:0;width:100%;min-height:32px;letter-spacing:normal;background:white;color:var(--ink);font-size:15px;font-weight:500;cursor:pointer}
+.collection,.experiences,.seasonal,.guest-care {padding-block:clamp(54px,6vw,100px)}
+.collection .folio {margin-bottom:16px}
+.suite-options {display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px}
+.suite-options button {padding:11px 18px;min-height:44px;border:1px solid #b4beb5;border-radius:30px;font-size:14px}
+.suite-options button[aria-pressed=true] {background:var(--ink);color:white;border-color:var(--ink)}
+.collection-grid,.experiences,.offer-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+.room-cover,.experiences a {display:block;position:relative;aspect-ratio:1.7;overflow:hidden;border-radius:6px;background:#dbd4c6;color:white}
+.room-cover img,.experiences img {object-fit:cover;transition:transform .8s}
+.room-cover:hover img,.experiences a:hover img {transform:scale(1.045)}
+.room-cover span {position:absolute;right:20px;bottom:20px}
+.room-heading {margin:16px 0 6px}
+.room-heading h3,.offer-list h3,.experiences span {font:500 clamp(30px,2.7vw,44px)/1.1 var(--display);letter-spacing:-.03em}
+.room-heading span {font-size:14px;gap:6px}
+.seasonal {background:#103c39;color:white;position:relative;isolation:isolate}
+.offer-list {grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr))}
+.offer-list article {border-top:1px solid #d9ccad77;padding-block:22px 0;display:flex;flex-direction:column;gap:14px}
+.offer-list small,.offer-list a {color:#ffe0a8;letter-spacing:.06em}
+.offer-list p {color:#dceae6}
+.offer-list a {margin-top:auto}
+.experiences span {position:absolute;display:flex;align-items:center;justify-content:space-between;inset:auto 0 0;padding:22% 6% 6%;background:linear-gradient(transparent,#091816dc)}
+.guest-care {background:#ece9db;text-align:center;padding-inline:22px}
+.guest-care p {margin:15px auto;max-width:480px}
+.guest-care .stay-links {justify-content:center}
+@media(min-width:1024px) and (max-width:1150px){
+  .mast-line nav {gap:12px}.mast-tools {gap:9px}.mast-user span {display:none}
+}
+@media(max-width:1130px) {
+  .booking-line {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .booking-line .ink-action {width:100%}
+  .recovery-copy {font-size:14px;margin:0;padding-left:20px}
+  .edition .recovery-band {padding-inline:4%;gap:18px}
+  .recovery-band a {padding-inline:16px;gap:10px}
+}
+@media(max-width:1023px) {
+  .mast-user {display:none}.mast-tools {gap:10px}.mast-menu {display:grid;place-items:center}
+  .mast-line,[data-scrolled=true] .mast-line {height:66px}
+  .edition {padding-top:100px}
+  .stay-copy h1 {font-size:7.2vw}
+  .stay-intro {padding-inline:4%;grid-template-columns:46% 54%}
+  .stay-gallery {--curve:140px;height:400px}
+  .sun-seal {top:8%}
+  .stay-blurb {max-width:90%;font-size:15px}
+  .stay-links {gap:15px}
+  .stay-links a,.recovery-band a {font-size:14px}
+  .stay-links .ink-action {padding-inline:15px;gap:10px}
+  .folio-icon {display:none}
+}
+@media(max-width:760px){
+  .hotel-signature {font-size:24px}.hotel-signature small {font-size:8px;margin-top:6px}
+  .mast-tools .ink-action {padding:10px 13px;gap:7px;font-size:13px}
+  .mast-tools {gap:4px}.mast-offer a{font-size:11px}
+  .stay-intro {display:flex;align-items:stretch;flex-direction:column;padding:26px 5% 18px;gap:22px}
+  .stay-copy {padding:0}
+  .folio {font-size:10px;gap:9px}
+  .folio:before {width:28px}
+  .stay-copy h1 {font-size:clamp(50px,13.6vw,76px);margin:13px 0 0;line-height:.97}
+  .stay-blurb {display:none}
+  .stay-links {margin-top:18px;gap:18px}
+  .stay-links a {font-size:13px;min-height:44px;padding-block:9px}
+  .sun-seal {top:9%;right:7%;left:auto;width:17vw;max-width:76px}
+  .stay-gallery {height:clamp(185px,54vw,340px);--curve:85px}
+  .stay-gallery:before {inset:-5px 5px 5px -5px}
+  .stay-caption {inset:auto 12px 12px 18px;gap:6px}
+  .stay-caption span {gap:9px;font-size:13px}
+  .stay-caption small {font-size:10px;padding-right:8px}
+  .stay-caption button {width:44px;height:44px}
+  .edition .recovery-band {display:grid;padding:22px 5%;grid-template-columns:auto 1fr;gap:12px 15px}
+  .folio-icon {display:grid;width:52px;height:52px}
+  .folio-icon svg {width:27px}
+  .recovery-title h2 {font-size:30px;margin-top:3px}
+  .recovery-title>p {font-size:10px}
+  .recovery-copy,.recovery-band a {grid-column:1/-1;margin:0}
+  .recovery-copy {padding:0;border:0;font-size:14px;line-height:1.5}
+  .recovery-band a {width:100%;justify-content:space-between;padding:12px 16px;min-height:46px}
+  .section-heading {gap:8px}
+  .booking-line {grid-template-columns:repeat(2,minmax(0,1fr));padding:14px}
+  .booking-line label {border:0;padding:0;gap:1px}
+  .booking-line :is(input,select) {font-size:14px;min-height:44px}
+  .booking-line button,.booking-line label:last-of-type {grid-column:1/-1}
+  .collection-grid,.experiences {grid-template-columns:1fr;gap:20px}
+  .suite-options button {font-size:13px;padding-inline:11px}
+  .room-heading h3 {width:100%}
+}
+@media(prefers-reduced-motion:no-preference){
+  @keyframes arrive {from {opacity:0;transform:translateY(12px)} to {opacity:1;transform:translateY(0)}}
+  @keyframes settle {from {transform:scale(1.045)} to {transform:scale(1)}}
+  .stay-copy {animation:arrive .62s ease-out}
+  .stay-slide:first-child img {animation:settle 1.8s ease-out}
+  .sun-seal {animation:arrive .9s ease-out}
+}
+@media(prefers-reduced-motion:reduce){
+  .edition *,.hotel-mast * {transition:none!important}
+}
+.elaris-shell footer .hotel-signature small {color:#f7d59f}

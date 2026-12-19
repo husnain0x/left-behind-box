@@ -36,7 +36,6 @@ export function AppShell({ guest, staffShellHeader, staffShellFooter, children }
 
   if (luxury) {
     const useSmooth =
-      pathname === "/" ||
       pathname.startsWith("/rooms") ||
       pathname === "/offers" ||
       pathname === "/facilities" ||

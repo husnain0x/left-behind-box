@@ -27,24 +27,17 @@ export default async function DashboardPage() {
 
   return (
     <main className="shell page">
-      <section className="register-hero" aria-labelledby="dashboard-title">
-        <div className="hero-pattern" aria-hidden="true"><span /><span /><span /></div>
-        <div className="hero-copy">
-          <p className="eyebrow hero-eyebrow">
-            <span /> {staffRoleLabels[user.role]}
-            {user.role === "sandbox" ? " · Isolated Demo Sandbox" : " · Hotel Operations"}
-          </p>
+      <section className="desk-title" aria-labelledby="dashboard-title">
+        <div>
+          <p className="eyebrow">Élaris Hotels · {staffRoleLabels[user.role]}</p>
           <h1 id="dashboard-title">Operations dashboard</h1>
-          <p className="hero-description">
-            Live database metrics, AI semantic matching insights, and custody status for your workspace.
-          </p>
         </div>
         <div className="hero-cta-stack">
-          <Button asChild variant="light" className="hero-action">
+          <Button asChild variant="outline">
             <Link href="/log"><Plus aria-hidden="true" />Log found item</Link>
           </Button>
           {data?.canViewReportsAndAi && (
-            <Button asChild variant="outline" className="hero-action landing-outline-light">
+            <Button asChild>
               <Link href="/reports"><Sparkles aria-hidden="true" />Run AI matching</Link>
             </Button>
           )}
@@ -55,8 +48,7 @@ export default async function DashboardPage() {
         <div className="save-confirmation" role="status">
           <Sparkles aria-hidden="true" size={20} />
           <p>
-            <strong>Private evaluator workspace active.</strong> Your items, lost reports, and AI analyses are strictly
-            isolated from hotel staff records and other accounts. Pre-loaded fictional demo items are ready in{" "}
+            <strong>Private evaluator workspace.</strong> Try a fictional case in{" "}
             <Link href="/reports" className="inline-link">Reports &amp; AI</Link>.
           </p>
         </div>
@@ -118,54 +110,6 @@ export default async function DashboardPage() {
             </Link>
           </section>
 
-          {data.canViewReportsAndAi && (
-            <section className="register-panel ai-insights-panel" aria-labelledby="ai-insights-heading">
-              <div className="register-panel-header">
-                <span className="section-icon"><Sparkles aria-hidden="true" size={19} /></span>
-                <h2 id="ai-insights-heading">AI matching insights</h2>
-                <span className="item-count">
-                  {data.aiInsights.configured
-                    ? `${data.aiInsights.provider} · ${data.aiInsights.model}`
-                    : "AI key not set (fallback mode)"}
-                </span>
-              </div>
-              <div className="ai-insights-grid">
-                <div className="insight-metric">
-                  <span>Staff confirmed matches</span>
-                  <strong>{data.aiInsights.confirmedSuggestions}</strong>
-                  <small>{data.aiInsights.rejectedSuggestions} rejected suggestions</small>
-                </div>
-                <div className="insight-metric">
-                  <span>Verified usefulness rate</span>
-                  <strong>
-                    {data.aiInsights.helpfulRatePercent !== null
-                      ? `${data.aiInsights.helpfulRatePercent}%`
-                      : "No ratings yet"}
-                  </strong>
-                  <small>
-                    {data.aiInsights.helpfulFeedbackCount}/{data.aiInsights.totalFeedbackCount} staff ratings marked helpful
-                  </small>
-                </div>
-                <div className="insight-metric">
-                  <span>Ambiguities resolved</span>
-                  <strong>{data.aiInsights.ambiguityResolvedCount}</strong>
-                  <small>After guest clarification re-evaluation</small>
-                </div>
-                <div className="insight-metric">
-                  <span>Daily AI quota &amp; speed</span>
-                  <strong>
-                    {data.aiInsights.dailyUsage.used}/{data.aiInsights.dailyUsage.limit}
-                  </strong>
-                  <small>
-                    {data.aiInsights.avgLatencyMs !== null
-                      ? `Avg response ${data.aiInsights.avgLatencyMs} ms`
-                      : "No AI runs recorded yet"}
-                  </small>
-                </div>
-              </div>
-            </section>
-          )}
-
           <div className="dashboard-charts-grid">
             <section className="register-panel" aria-labelledby="cat-chart-heading">
               <div className="register-panel-header">
@@ -223,6 +167,53 @@ export default async function DashboardPage() {
               )}
             </section>
           </div>
+          {data.canViewReportsAndAi && (
+            <section className="register-panel ai-insights-panel" aria-labelledby="ai-insights-heading">
+              <div className="register-panel-header">
+                <span className="section-icon"><Sparkles aria-hidden="true" size={19} /></span>
+                <h2 id="ai-insights-heading">AI matching insights</h2>
+                <span className="item-count">
+                  {data.aiInsights.configured
+                    ? `${data.aiInsights.provider} · ${data.aiInsights.model}`
+                    : "AI key not set (fallback mode)"}
+                </span>
+              </div>
+              <div className="ai-insights-grid">
+                <div className="insight-metric">
+                  <span>Staff confirmed matches</span>
+                  <strong>{data.aiInsights.confirmedSuggestions}</strong>
+                  <small>{data.aiInsights.rejectedSuggestions} rejected suggestions</small>
+                </div>
+                <div className="insight-metric">
+                  <span>Verified usefulness rate</span>
+                  <strong>
+                    {data.aiInsights.helpfulRatePercent !== null
+                      ? `${data.aiInsights.helpfulRatePercent}%`
+                      : "No ratings yet"}
+                  </strong>
+                  <small>
+                    {data.aiInsights.helpfulFeedbackCount}/{data.aiInsights.totalFeedbackCount} staff ratings marked helpful
+                  </small>
+                </div>
+                <div className="insight-metric">
+                  <span>Ambiguities resolved</span>
+                  <strong>{data.aiInsights.ambiguityResolvedCount}</strong>
+                  <small>After guest clarification re-evaluation</small>
+                </div>
+                <div className="insight-metric">
+                  <span>Daily AI quota &amp; speed</span>
+                  <strong>
+                    {data.aiInsights.dailyUsage.used}/{data.aiInsights.dailyUsage.limit}
+                  </strong>
+                  <small>
+                    {data.aiInsights.avgLatencyMs !== null
+                      ? `Avg response ${data.aiInsights.avgLatencyMs} ms`
+                      : "No AI runs recorded yet"}
+                  </small>
+                </div>
+              </div>
+            </section>
+          )}
         </>
       )}
     </main>

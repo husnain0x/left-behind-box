@@ -27,8 +27,11 @@ import {
 import { getStaff } from "@/lib/staff-session";
 import "@fontsource-variable/dm-sans";
 import "@fontsource/instrument-serif";
+import { DeskLink, PublicMenu } from "@/components/desk-link";
 import "./globals.css";
 import "./elaris.css";
+import "./edition.css";
+import "./desk.css";
 
 const cormorant = Cormorant_Garamond({
   subsets: ["latin"],
@@ -70,48 +73,48 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <div className={staff ? "shell header-inner signed-in" : "shell header-inner"}>
         <Link href={staff ? "/dashboard" : "/"} className="brand">
           <span className="brand-mark"><Archive aria-hidden="true" size={21} strokeWidth={1.7} /></span>
-          <span>Élaris · Left-Behind Box</span>
+          <span>Left-Behind Box</span>
         </Link>
         {staff ? (
           <div className="header-tools">
             <nav className="staff-nav" aria-label="Primary navigation">
-              <Link className="header-link" href="/dashboard" prefetch={false}>
+              <DeskLink href="/dashboard">
                 <BarChart3 aria-hidden="true" size={16} strokeWidth={1.8} />
-                Dashboard
-              </Link>
-              <Link className="header-link" href="/items" prefetch={false}>
+                <span className="long-label">Dashboard</span><span className="short-label">Home</span>
+              </DeskLink>
+              <DeskLink href="/items">
                 <Archive aria-hidden="true" size={16} strokeWidth={1.8} />
-                Found items
-              </Link>
+                <span className="long-label">Found items</span><span className="short-label">Items</span>
+              </DeskLink>
               {(staff.role === "front_desk" || staff.role === "manager") && (
-                <Link className="header-link" href="/reservations" prefetch={false}>
+                <DeskLink href="/reservations">
                   <CalendarCheck aria-hidden="true" size={16} strokeWidth={1.8} />
-                  Reservations
-                </Link>
+                  <span className="long-label">Reservations</span><span className="short-label">Bookings</span>
+                </DeskLink>
               )}
               {canUseAiMatching(staff.role) && (
                 <>
-                  <Link className="header-link" href="/reports" prefetch={false}>
+                  <DeskLink href="/reports">
                     <Sparkles aria-hidden="true" size={16} strokeWidth={1.8} />
-                    Reports &amp; AI
-                  </Link>
-                  <Link className="header-link" href="/ai-history" prefetch={false}>
+                    <span className="long-label">Reports &amp; AI</span><span className="short-label">Reports</span>
+                  </DeskLink>
+                  <DeskLink href="/ai-history">
                     <History aria-hidden="true" size={16} strokeWidth={1.8} />
-                    AI history
-                  </Link>
+                    <span className="long-label">AI history</span><span className="short-label">History</span>
+                  </DeskLink>
                 </>
               )}
               {canManageStays(staff.role) && (
-                <Link className="header-link" href="/stays" prefetch={false}>
+                <DeskLink href="/stays">
                   <UsersRound aria-hidden="true" size={16} strokeWidth={1.8} />
                   Stays
-                </Link>
+                </DeskLink>
               )}
               {canManageCustody(staff.role) && (
-                <Link className="header-link" href="/manager" prefetch={false}>
+                <DeskLink href="/manager">
                   <ShieldCheck aria-hidden="true" size={16} strokeWidth={1.8} />
                   Manager
-                </Link>
+                </DeskLink>
               )}
             </nav>
             <div className="staff-account">
@@ -131,7 +134,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             </div>
           </div>
         ) : (
-          <nav className="public-nav" aria-label="Public navigation">
+          <PublicMenu>
             <Link className="header-link" href="/">Élaris Home</Link>
             <Link className="header-link" href="/report">
               <ClipboardList aria-hidden="true" size={16} strokeWidth={1.8} />
@@ -142,7 +145,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <Button asChild className="nav-cta">
               <Link href="/register">Evaluator workspace</Link>
             </Button>
-          </nav>
+          </PublicMenu>
         )}
       </div>
     </header>

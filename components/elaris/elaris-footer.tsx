@@ -1,25 +1,23 @@
 import Link from "next/link";
-import { ElarisBrandWordmark } from "@/components/elaris/brand-mark";
 
 export function ElarisFooter() {
   return (
-    <footer className="border-t border-[#D4AF37]/20 bg-[#080808] text-[#D8D1C3]">
+    <footer className="border-t border-[#D4AF37]/20 bg-[#0c3332] text-[#e0eeeb]">
       <div className="elaris-container py-16">
         <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-12">
           <div className="lg:col-span-4 space-y-4">
-            <ElarisBrandWordmark href="/" />
-            <p className="elaris-serif italic text-lg text-[#E8CF91]">Every Stay, Extraordinary.</p>
-            <p className="text-sm leading-relaxed text-[#A89F8E] max-w-sm">
-              An AI-powered luxury hospitality platform integrating deterministic suite reservations,
-              intelligent concierge guidance, and Left-Behind Box guest-care recovery.
+            <Link href="/" className="hotel-signature w-fit">ÉLARIS <small>HOTELS</small></Link>
+            <p className="elaris-serif italic text-lg text-[#E8CF91]">A quieter kind of luxury.</p>
+            <p className="text-sm leading-relaxed text-[#c0d6d3] max-w-sm">
+              Find a suite, plan a stay with the concierge or get help with a lost item.
             </p>
-            <p className="text-xs text-[#B99B67]">
+            <p className="text-xs text-[#e6c999]">
               Academic demonstration platform — rooms, facilities, and demonstration stays are fictional fixtures.
             </p>
           </div>
 
           <div className="lg:col-span-2 space-y-3">
-            <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-[#C9A96E]">Explore</h2>
+            <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-[#f7d59f]">Explore</h2>
             <ul className="space-y-2 text-sm">
               <li><Link href="/" className="hover:text-[#E8CF91] transition-colors">Home</Link></li>
               <li><Link href="/rooms" className="hover:text-[#E8CF91] transition-colors">Rooms &amp; Suites</Link></li>
@@ -31,7 +29,7 @@ export function ElarisFooter() {
           </div>
 
           <div className="lg:col-span-3 space-y-3">
-            <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-[#C9A96E]">Guest Services</h2>
+            <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-[#f7d59f]">Guest Services</h2>
             <ul className="space-y-2 text-sm">
               <li><Link href="/guest/login" className="hover:text-[#E8CF91] transition-colors">Guest Sign In</Link></li>
               <li><Link href="/guest/register" className="hover:text-[#E8CF91] transition-colors">Create Guest Account</Link></li>
@@ -42,18 +40,18 @@ export function ElarisFooter() {
           </div>
 
           <div className="lg:col-span-3 space-y-3">
-            <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-[#C9A96E]">Policies &amp; Operations</h2>
+            <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-[#f7d59f]">Policies &amp; Operations</h2>
             <ul className="space-y-2 text-sm">
               <li><Link href="/contact" className="hover:text-[#E8CF91] transition-colors">Concierge Contact</Link></li>
               <li><Link href="/privacy" className="hover:text-[#E8CF91] transition-colors">Privacy &amp; AI Policy</Link></li>
               <li><Link href="/terms" className="hover:text-[#E8CF91] transition-colors">Terms, Booking &amp; Accessibility</Link></li>
               <li className="pt-2 border-t border-white/10">
-                <Link href="/login" className="text-[#C9A96E] hover:text-[#E8CF91] transition-colors">
+                <Link href="/login" className="text-[#f7d59f] hover:text-[#E8CF91] transition-colors">
                   Hotel Staff Portal (Left-Behind Box) →
                 </Link>
               </li>
               <li>
-                <Link href="/register" className="text-xs text-[#A89F8E] hover:text-[#E8CF91] transition-colors">
+                <Link href="/register" className="text-xs text-[#c0d6d3] hover:text-[#E8CF91] transition-colors">
                   Evaluator Sandbox Workspace
                 </Link>
               </li>
@@ -61,9 +59,9 @@ export function ElarisFooter() {
           </div>
         </div>
 
-        <div className="mt-12 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#A89F8E]">
+        <div className="mt-12 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#c0d6d3]">
           <p>© {new Date().getFullYear()} Élaris Hotels &amp; Left-Behind Box. Demonstration Platform.</p>
-          <p>Human-verified hospitality · Privacy-first AI · Zero double-booking PostgreSQL engine</p>
+          <p>Left-Behind Box · Staff verify every handover</p>
         </div>
       </div>
     </footer>
