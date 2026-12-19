@@ -1,6 +1,8 @@
 "use client";
 
+import { DEMO_HEADSET_DESCRIPTION } from "@/lib/demo-headset";
 import { MatchStatus } from "@/components/match-status";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
@@ -11,6 +13,7 @@ import {
   Copy,
   HelpCircle,
   History,
+  PackageOpen,
   Search,
   ShieldAlert,
   Sparkles,
@@ -341,7 +344,7 @@ function ReportAiCard({
   }
 
   return (
-    <article className="form-panel report-card">
+    <article id={`case-${report.id}`} tabIndex={-1} className="form-panel report-card">
       <div className="report-card-header">
         <div>
           <div className="report-title-row">
@@ -560,126 +563,135 @@ function ReportAiCard({
             <div className="candidate-list">
               {latestRun.candidates.map((cand) => (
                 <div className="candidate-card" key={cand.id}>
-                  <div className="candidate-top">
-                    <div>
-                      <span className="candidate-rank">#{cand.rank}</span>{" "}
-                      <Link href={`/items?item=${cand.itemId}`} className="candidate-item-link">
-                        {cand.itemId}
-                      </Link>
-                      {cand.itemSummary && (
-                        <span className="candidate-sub">
-                          {" "}· {cand.itemSummary.category} · {cand.itemSummary.locationName} · {cand.itemSummary.shelf}
+                  <div className="case-comparison">
+                    <div className="case-record">
+                      <strong>Guest report · {report.location}</strong>
+                      <p>{report.description || report.category}</p>
+                    </div>
+                    {cand.itemSummary?.description === DEMO_HEADSET_DESCRIPTION ? (
+                      <figure className="case-illustration">
+                        <Image src="/images/elaris/headset-illustration.webp" width={240} height={240} alt="" />
+                        <figcaption>Demo illustration</figcaption>
+                      </figure>
+                    ) : <PackageOpen size={62} strokeWidth={1.2} aria-hidden />}
+                    <div className="case-record">
+                      <strong>Found item</strong>
+                      <div>
+                        <span className="candidate-rank">#{cand.rank}</span>{" "}
+                        <Link href={`/items?item=${cand.itemId}`} className="candidate-item-link">
+                          {cand.itemId}
+                        </Link>
+                        {cand.itemSummary && (
+                          <span className="candidate-sub">
+                            {" "}· {cand.itemSummary.category} · {cand.itemSummary.locationName} · {cand.itemSummary.shelf}
+                          </span>
+                        )}
+                        {cand.itemSummary?.highValue && <span className="row-badge">High-value</span>}
+                        {cand.itemSummary?.sensitive && <span className="row-badge">Sensitive</span>}
+                      </div>
+                      {cand.itemSummary && <p>{cand.itemSummary.description}</p>}
+                    </div>
+                  </div>
+                  <div className="case-evidence">
+                    <div className="case-score">
+                      <strong style={{ backgroundImage: `conic-gradient(var(--primary) ${cand.similarityScore}%, var(--border) 0)` }}>
+                        <span>{cand.similarityScore}%</span>
+                      </strong>
+                      <div><b>Estimated similarity · {cand.confidenceLevel}</b>
+                        <p className="field-hint">Staff must verify ownership separately.</p>
+                      </div>
+                    </div>
+                    <p className="candidate-reason"><strong>{fallback ? "Why it surfaced · Keyword review" : noMatch || needsDetails ? "Evidence to review" : "Why it matched"}</strong> {cand.reason}</p>
+
+                    <div className="explain-grid">
+                      <div>
+                        <span className="explain-label">{fallback ? "Keyword evidence" : "Matching details"}</span>
+                        {cand.matchingAttributes.length ? (
+                          <ul className="chip-list chip-good">
+                            {cand.matchingAttributes.map((m, i) => <li key={i}>{m}</li>)}
+                          </ul>
+                        ) : <p className="field-hint">None noted</p>}
+                      </div>
+                      <div>
+                        <span className="explain-label">Conflicts</span>
+                        {cand.conflictingAttributes.length ? (
+                          <ul className="chip-list chip-conflict">
+                            {cand.conflictingAttributes.map((m, i) => <li key={i}>{m}</li>)}
+                          </ul>
+                        ) : <p className="field-hint">{fallback ? "Check manually" : "None reported"}</p>}
+                      </div>
+                      <div>
+                        <span className="explain-label">What’s missing</span>
+                        {cand.missingInformation.length ? (
+                          <ul className="chip-list chip-missing">
+                            {cand.missingInformation.map((m, i) => <li key={i}>{m}</li>)}
+                          </ul>
+                        ) : <p className="field-hint">None</p>}
+                      </div>
+                    </div>
+
+                    <p className="candidate-next">
+                      <strong>Staff decision · </strong>
+                      {report.matchedItemId ? (report.matchedItemId === cand.itemId ? "Linked for verification" : "Another item linked")
+                        : cand.staffDecision === "rejected" ? "Rejected"
+                        : noMatch ? "Keep this report open"
+                        : needsDetails || openClarification ? "Clarify before linking"
+                        : fallback || cand.similarityScore < 50 ? "Compare manually before linking"
+                        : ACTION_LABELS[cand.recommendedNextAction] ?? cand.recommendedNextAction}
+                      {" "}· <span className="field-hint">Keyword baseline: {cand.lexicalBaselineScore}/100</span>
+                      {cand.embeddingSimilarity !== null && (
+                        <span className="field-hint"> · Vector cosine: {Math.round(cand.embeddingSimilarity * 100)}%</span>
+                      )}
+                    </p>
+
+                    <div className="candidate-actions">
+                      {!report.matchedItemId && latestRun.analysisStatus === "match_suggested" && cand.similarityScore >= 50 && !needsDetails && !openClarification && cand.staffDecision === "pending" && (
+                        <Button
+                          type="button"
+                          disabled={feedbackBusyId === cand.id}
+                          onClick={() => void confirmMatch(cand.itemId, cand.id)}
+                        >
+                          <CheckCircle2 aria-hidden="true" size={15} />
+                          Confirm &amp; link {cand.itemId}
+                        </Button>
+                      )}
+                      {cand.staffDecision === "pending" && !report.matchedItemId && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={feedbackBusyId === cand.id}
+                          onClick={() => void sendCandidateFeedback(latestRun.id, cand.id, { decision: "rejected" })}
+                        >
+                          <XCircle aria-hidden="true" size={15} />Reject
+                        </Button>
+                      )}
+                      {cand.staffDecision !== "pending" && (
+                        <span className={`ai-badge ${cand.staffDecision === "confirmed" ? "badge-match" : "badge-neutral"}`}>
+                          Staff {cand.staffDecision}{cand.decidedByName ? ` by ${cand.decidedByName}` : ""}
                         </span>
                       )}
-                      {cand.itemSummary?.highValue && <span className="row-badge">High-value</span>}
-                      {cand.itemSummary?.sensitive && <span className="row-badge">Sensitive</span>}
-                    </div>
-                    <div className="candidate-score-pill">
-                      <strong>{cand.similarityScore}/100</strong>
-                      <span>Est. similarity ({cand.confidenceLevel})</span>
-                    </div>
-                  </div>
 
-                  <div className="score-track" aria-hidden="true">
-                    <div className="score-fill" style={{ width: `${cand.similarityScore}%` }} />
-                  </div>
-
-                  {cand.itemSummary && (
-                    <p className="candidate-db-desc">
-                      <strong>Hotel record:</strong> {cand.itemSummary.description}
-                    </p>
-                  )}
-
-                  <p className="candidate-reason"><strong>{fallback ? "Why it surfaced · Keyword review" : noMatch || needsDetails ? "Evidence to review" : "Why it matched"}</strong> {cand.reason}</p>
-
-                  <div className="explain-grid">
-                    <div>
-                      <span className="explain-label">{fallback ? "Keyword evidence" : "Matching details"}</span>
-                      {cand.matchingAttributes.length ? (
-                        <ul className="chip-list chip-good">
-                          {cand.matchingAttributes.map((m, i) => <li key={i}>{m}</li>)}
-                        </ul>
-                      ) : <p className="field-hint">None noted</p>}
-                    </div>
-                    <div>
-                      <span className="explain-label">Conflicts</span>
-                      {cand.conflictingAttributes.length ? (
-                        <ul className="chip-list chip-conflict">
-                          {cand.conflictingAttributes.map((m, i) => <li key={i}>{m}</li>)}
-                        </ul>
-                      ) : <p className="field-hint">{fallback ? "Check manually" : "None reported"}</p>}
-                    </div>
-                    <div>
-                      <span className="explain-label">What’s missing</span>
-                      {cand.missingInformation.length ? (
-                        <ul className="chip-list chip-missing">
-                          {cand.missingInformation.map((m, i) => <li key={i}>{m}</li>)}
-                        </ul>
-                      ) : <p className="field-hint">None</p>}
-                    </div>
-                  </div>
-
-                  <p className="candidate-next">
-                    <strong>Staff decision · </strong>
-                    {report.matchedItemId ? (report.matchedItemId === cand.itemId ? "Linked for verification" : "Another item linked")
-                      : cand.staffDecision === "rejected" ? "Rejected"
-                      : noMatch ? "Keep this report open"
-                      : needsDetails || openClarification ? "Clarify before linking"
-                      : fallback || cand.similarityScore < 50 ? "Compare manually before linking"
-                      : ACTION_LABELS[cand.recommendedNextAction] ?? cand.recommendedNextAction}
-                    {" "}· <span className="field-hint">Keyword baseline: {cand.lexicalBaselineScore}/100</span>
-                    {cand.embeddingSimilarity !== null && (
-                      <span className="field-hint"> · Vector cosine: {Math.round(cand.embeddingSimilarity * 100)}%</span>
-                    )}
-                  </p>
-
-                  <div className="candidate-actions">
-                    {!report.matchedItemId && latestRun.analysisStatus === "match_suggested" && cand.similarityScore >= 50 && !needsDetails && !openClarification && cand.staffDecision === "pending" && (
-                      <Button
-                        type="button"
-                        disabled={feedbackBusyId === cand.id}
-                        onClick={() => void confirmMatch(cand.itemId, cand.id)}
-                      >
-                        <CheckCircle2 aria-hidden="true" size={15} />
-                        Confirm &amp; link {cand.itemId}
-                      </Button>
-                    )}
-                    {cand.staffDecision === "pending" && !report.matchedItemId && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={feedbackBusyId === cand.id}
-                        onClick={() => void sendCandidateFeedback(latestRun.id, cand.id, { decision: "rejected" })}
-                      >
-                        <XCircle aria-hidden="true" size={15} />Reject
-                      </Button>
-                    )}
-                    {cand.staffDecision !== "pending" && (
-                      <span className={`ai-badge ${cand.staffDecision === "confirmed" ? "badge-match" : "badge-neutral"}`}>
-                        Staff {cand.staffDecision}{cand.decidedByName ? ` by ${cand.decidedByName}` : ""}
-                      </span>
-                    )}
-
-                    <div className="feedback-controls" role="group" aria-label="AI suggestion usefulness feedback">
-                      <span className="field-hint">Useful?</span>
-                      <Button
-                        type="button"
-                        variant={cand.feedbackUseful === true ? "default" : "outline"}
-                        className="compact-btn"
-                        disabled={feedbackBusyId === cand.id}
-                        onClick={() => void sendCandidateFeedback(latestRun.id, cand.id, { useful: true })}
-                      >
-                        <ThumbsUp aria-hidden="true" size={13} />Yes
-                      </Button>
-                      <Button
-                        type="button"
-                        variant={cand.feedbackUseful === false ? "default" : "outline"}
-                        className="compact-btn"
-                        disabled={feedbackBusyId === cand.id}
-                        onClick={() => void sendCandidateFeedback(latestRun.id, cand.id, { useful: false })}
-                      >
-                        <ThumbsDown aria-hidden="true" size={13} />No
-                      </Button>
+                      <div className="feedback-controls" role="group" aria-label="AI suggestion usefulness feedback">
+                        <span className="field-hint">Useful?</span>
+                        <Button
+                          type="button"
+                          variant={cand.feedbackUseful === true ? "default" : "outline"}
+                          className="compact-btn"
+                          disabled={feedbackBusyId === cand.id}
+                          onClick={() => void sendCandidateFeedback(latestRun.id, cand.id, { useful: true })}
+                        >
+                          <ThumbsUp aria-hidden="true" size={13} />Yes
+                        </Button>
+                        <Button
+                          type="button"
+                          variant={cand.feedbackUseful === false ? "default" : "outline"}
+                          className="compact-btn"
+                          disabled={feedbackBusyId === cand.id}
+                          onClick={() => void sendCandidateFeedback(latestRun.id, cand.id, { useful: false })}
+                        >
+                          <ThumbsDown aria-hidden="true" size={13} />No
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -812,15 +824,29 @@ export function ReportsWorkbench({
           <p>Guest reports submitted through the public form or logged by staff will appear here for AI semantic matching.</p>
         </div>
       ) : (
-        <div className="report-card-list">
-          {paged.map((report) => (
-            <ReportAiCard
-              key={`${report.id}-${report.matchedItemId ?? "open"}`}
-              report={report}
-              availableItems={availableItems}
-              canArchive={canArchive}
-            />
-          ))}
+        <div className="case-layout">
+          {paged.length > 1 && (
+            <nav className="case-queue" aria-label="Report queue">
+              <h2>Report queue</h2>
+              {paged.map(r => (
+                <a key={r.id} href={`#case-${r.id}`}>
+                  <strong>{r.category}</strong>
+                  <span>{r.location}</span>
+                  <small>{r.matchedItemId ? "Linked" : r.clarificationStatus === "requested" ? "Awaiting reply" : "Open"}</small>
+                </a>
+              ))}
+            </nav>
+          )}
+          <div className="report-card-list">
+            {paged.map((report) => (
+              <ReportAiCard
+                key={`${report.id}-${report.matchedItemId ?? "open"}`}
+                report={report}
+                availableItems={availableItems}
+                canArchive={canArchive}
+              />
+            ))}
+          </div>
         </div>
       )}
 

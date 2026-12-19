@@ -164,7 +164,7 @@
 @media(prefers-reduced-motion:no-preference){
   @keyframes arrive {from {opacity:0;transform:translateY(12px)} to {opacity:1;transform:translateY(0)}}
   @keyframes settle {from {transform:scale(1.045)} to {transform:scale(1)}}
-  .stay-copy {animation:arrive .62s ease-out}
+  .resort-copy {animation:arrive .62s ease-out}
   .stay-slide:first-child img {animation:settle 1.8s ease-out}
   .sun-seal {animation:arrive .9s ease-out}
 }

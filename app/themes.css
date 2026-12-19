@@ -1,0 +1,258 @@
+/* Separate guest and staff preferences. Keep the two palettes scoped across navigation. */
+[data-portal] { min-height:100dvh; display:flex; flex-direction:column; color-scheme:light }
+[data-theme=dark] { color-scheme:dark }
+.theme-switch {display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--border);border-radius:24px;min-height:44px;min-width:44px;font-weight:600;font-size:14px;padding-inline:14px}
+.theme-switch:hover {box-shadow:inset 0 0 0 1px currentColor}
+[data-portal] :focus-visible {outline:3px solid var(--primary);outline-offset:3px}
+.elaris-shell {
+  --ink:#102d49;--paper:#fbfaf5;--ocean:#153d65;--edge:#102d4933;--copper:#865120;
+  --action:#102f50;--on-action:white;--panel:#fffdf6f5;--deep:#0e2944;--copy:#41566b;
+  --primary:var(--ocean);--border:var(--edge);--display:"Instrument Serif",Georgia,serif;
+  color-scheme:light;background:var(--paper);color:var(--ink);
+}
+[data-theme=dark] .elaris-shell {
+  --ink:#fff3dc;--paper:#270b13;--ocean:#f3c68b;--edge:#fcd59242;--copper:#f9c77d;
+  --action:#f4d39a;--on-action:#34111b;--panel:#440c1aef;--deep:#350913;--copy:#e5d3c1;
+  color-scheme:dark;
+}
+.hotel-mast,.edition {color-scheme:inherit}
+.hotel-mast .mast-offer,.elaris-shell footer,.edition .seasonal,#hotel-navigation,.hotel-mast [role=menu] {background:var(--deep)}
+.elaris-shell footer .hotel-signature small {color:#f3cf90}
+.hotel-signature {font-family:var(--font-cormorant),Georgia,serif}
+.mast-tools {gap:10px}
+.mast-line .theme-switch {padding:0}
+.mast-line .theme-switch span {display:none}
+.hotel-mast .mast-line {height:78px}
+.edition {padding-top:78px}
+.edition .ink-action,.mast-line .ink-action,.suite-options button[aria-pressed=true] {background:var(--action);color:var(--on-action);border-color:var(--action)}
+.ink-action:hover {filter:brightness(1.12)}
+.resort-hero {position:relative;isolation:isolate;display:flex;flex-direction:column;min-height:clamp(510px,calc(100svh - 235px),860px)}
+.resort-copy {padding:44px 6vw 64px;flex:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;pointer-events:none}
+.resort-copy h1 {font:400 clamp(84px,min(9.2vw,15vh),154px)/.88 var(--display);letter-spacing:-.035em;margin:24px 0}
+.resort-copy em {color:var(--ocean)}
+.resort-copy a {pointer-events:auto;border-bottom:1px solid;min-height:40px}
+.resort-hero .sun-seal {left:auto;right:6%;top:7%;width:clamp(70px,8vw,122px);color:#fcd9a9}
+.resort-hero .stay-gallery {position:absolute;inset:0;z-index:-1;height:auto}
+.resort-hero .stay-gallery:before {display:none}
+.resort-hero .stay-frame {border-radius:0;background:var(--deep)}
+.resort-hero .stay-frame:after {inset:0;background:linear-gradient(90deg,#f8f5ecf2,#f8f5ecb0 28%,transparent 62%),linear-gradient(0deg,#10234555,transparent 40%)}
+[data-theme=dark] .resort-hero .stay-frame:after {background:linear-gradient(90deg,#260710,#290814f2 24%,#2d0912a6 39%,transparent 68%),linear-gradient(#250a12ab,transparent 27%,transparent 75%,#210614a6)}
+[data-theme=dark] .stay-slide img {width:78%!important;left:auto!important}
+.resort-hero .stay-caption {inset:auto 6vw 162px auto;gap:4px;background:#061321bb;border-radius:36px;backdrop-filter:blur(14px);padding:2px 5px}
+.stay-caption span {order:1;font-size:0;gap:0}
+.stay-caption small {border:0;padding:0 5px}
+.stay-caption button {border:0;background:transparent}
+.stay-caption button:last-child {order:2}
+.resort-search {margin:0 6vw 34px}
+.resort-search .booking-line {grid-template-columns:1.22fr 1.22fr .72fr .8fr 1fr auto;gap:16px;padding:18px 20px;background:var(--panel);backdrop-filter:blur(19px);border-radius:12px;box-shadow:0 12px 35px #0c202323}
+.resort-search label {color:var(--ink);padding-right:10px}
+.resort-search :is(input,select) {background:transparent;color:var(--ink);min-height:34px;font-weight:650}
+.resort-search option {background:var(--paper)}
+.resort-search button {min-height:58px;gap:14px}
+.resort-details {display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 22px}
+#suites-heading {scroll-margin-top:110px}
+.edition .recovery-band {background:var(--paper);border-block:1px solid var(--edge);padding-block:22px;color:var(--ink)}
+.recovery-band:before {display:none}
+.recovery-band .folio-icon,.recovery-band .recovery-title>p {color:var(--copper)}
+.edition .recovery-band a {background:none;color:var(--ink);padding-inline:0}
+.edition .recovery-band a:hover {text-decoration:underline}
+.edition .recovery-copy,.section-heading>span,.room-heading+p,.guest-care p {color:var(--copy);border-color:var(--edge)}
+.edition .guest-care {background:color-mix(in srgb,var(--paper) 94%,var(--ink))}
+@media(max-width:1199px) {
+  .mast-line nav {gap:10px}
+  .mast-tools .mast-user span {display:none}
+  .mast-tools .ink-action {padding-inline:10px;gap:4px}
+  .resort-search {margin-inline:3vw}
+  .resort-search .booking-line {gap:8px;padding:15px;grid-template-columns:1.35fr 1.35fr .72fr .8fr 1fr auto}
+  .resort-search button {padding-inline:12px;font-size:14px;gap:6px}
+}
+@media(max-width:980px) {
+  .resort-search .booking-line {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .resort-hero .stay-caption {bottom:218px}
+  .resort-search label:nth-child(3) {border:none}
+  .resort-hero {min-height:590px}
+}
+@media(max-width:760px) {
+  .mast-line .ink-action {display:none}
+  .hotel-mast .mast-line {height:62px}
+  .mast-line .theme-switch {border:none}
+  .mast-tools .mast-menu {position:absolute;left:3vw}
+  .mast-line .hotel-signature {position:absolute;left:50%;transform:translateX(-50%)}
+  .mast-tools {margin-left:auto}
+  .edition {padding-top:62px}
+  .resort-hero {min-height:0}
+  .resort-copy {padding:26px 6% 0;justify-content:flex-start;min-height:clamp(310px,45svh,460px)}
+  .resort-copy h1 {font-size:clamp(64px,16vw,88px);margin:13px 0 10px}
+  .resort-copy .folio {font-size:10px;letter-spacing:.15em}
+  .resort-copy a {font-size:14px;min-height:38px}
+  .resort-hero .stay-caption {bottom:213px;right:4vw}
+  .resort-hero .stay-frame:after {background:linear-gradient(150deg,#fffdf5f5 9%,#fcf3e1cb 31%,transparent 54%),linear-gradient(transparent 76%,#f8f0e7 99%)}
+  .stay-slide img {object-position:57% center}
+  [data-theme=dark] .stay-slide img {width:100%!important;object-position:61% center}
+  [data-theme=dark] .resort-hero .stay-frame:after {background:linear-gradient(150deg,#260712fa 11%,#250712c9 39%,transparent 62%),linear-gradient(transparent 71%,#270b13 99%)}
+  .resort-hero .sun-seal {top:13%;width:16vw}
+  .resort-search {margin:0 4% 14px}
+  .resort-search .booking-line {grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 10px;padding:12px}
+  .resort-search .booking-line label {font-size:10px;gap:0;letter-spacing:.08em}
+  .resort-search .booking-line label:nth-child(-n+2) {grid-column:span 2}
+  .resort-search .booking-line label:last-of-type {grid-column:span 2}
+  .resort-search .booking-line :is(input,select) {min-height:36px;font-size:13px;padding:0}
+  .resort-search button {min-height:44px;padding-block:9px}
+  .edition .recovery-band {grid-template-columns:auto 1fr;gap:3px 12px;padding:16px 5%}
+  .recovery-band .folio-icon {grid-row:1/3;width:44px;height:44px}
+  .recovery-title h2 {display:none}
+  .edition .recovery-band a {grid-column:2;grid-row:2;min-height:36px;padding:0;font-size:16px}
+  .edition .recovery-copy {grid-row:3;margin-top:6px;font-size:14px}
+}
+
+/* Cobalt desk and midnight desk */
+body:has([data-portal=staff]) {
+  --primary:#1549db;--primary-foreground:#fff;--foreground:#0b1b3c;--muted:#405574;
+  --background:#eff5ff;--card:#fff;--border:#cfddf3;--accent:#e1edff;--case:#dcebff;
+  --rail:222px;--desk-hover:#1036a6;
+}
+body:has([data-portal=staff][data-theme=dark]) {
+  --primary:#f5d295;--primary-foreground:#101a2b;--foreground:#fff6e5;--muted:#bed0e4;
+  --background:#051122;--card:#0b1d34;--border:#324860;--accent:#182f4a;--case:#102641;
+  --danger:#ffa89c;--desk-hover:#ffe4b7;
+}
+[data-portal=staff] {background:var(--background);color:var(--foreground)}
+[data-portal=staff] :is(.site-header,.site-footer,.desk-menu .public-nav,.register-panel,.kpi-card,.candidate-card,.ai-result-panel,.login-card,.form-panel) {background:var(--card);color:var(--foreground);border-color:var(--border)}
+.site-header .signed-in :is(.header-link,.staff-account-copy strong,.profile-link,.sign-out) {color:var(--foreground);border-color:var(--border)}
+.site-header .signed-in .brand,.site-body :is(.eyebrow,.back-link) {color:var(--primary)}
+.site-header .signed-in :is(.staff-account-copy>span,.staff-nav:before) {color:var(--muted)}
+.site-header .signed-in :is(.header-link[aria-current],.brand-mark,.staff-avatar),.bg-primary {background:var(--primary);color:var(--primary-foreground)}
+.site-header .signed-in :is(.header-link:not([aria-current]),.profile-link,.sign-out):hover {background:var(--accent);color:var(--foreground)}
+.site-header .signed-in .staff-account {border-color:var(--border)}
+[data-portal=staff] .bg-primary:hover {background:var(--desk-hover);color:var(--primary-foreground)}
+.site-body :is(.desk-title h1,.form-intro h1,.kpi-card strong,.register-panel h2,.form-panel h2,.report-card .explain-label) {color:var(--foreground)}
+.site-body :is(.insight-metric,.filter-toolbar,.ai-result-panel,.review-step,.optional-attrs,.report-correction,.edit-item-form) {background:var(--background);color:var(--foreground);border-color:var(--border)}
+.site-body .filter-toolbar {background:var(--accent)}
+.site-body :is(.search-input-wrap,.field input,.field select,.field textarea,.filter-toolbar select,.token-code,.manual-match-form select,.reply-inline-form textarea,.clarify-draft-form textarea) {background:var(--card);color:var(--foreground);border-color:var(--border)}
+.site-body :is(input,textarea)::placeholder {color:var(--muted);opacity:.9}
+.site-body .report-card {border-left:3px solid var(--primary);scroll-margin-top:16px}
+.site-body .desk-title h1,.site-body .form-intro h1 {font-size:clamp(2rem,3.3vw,3.3rem)}
+[data-theme=dark] .site-body :is(.desk-title h1,.form-intro h1,.form-panel h2,.register-panel h2,.candidate-reason strong,.candidate-next strong) {font-family:"Instrument Serif",Georgia,serif;font-weight:400;letter-spacing:-.015em;color:var(--primary)}
+[data-theme=dark] .site-body :is(.desk-title h1,.form-intro h1) {color:var(--foreground);font-size:clamp(2.4rem,4vw,4rem)}
+[data-theme=dark] .site-body :is(.form-panel h2,.register-panel h2) {font-size:1.6rem}
+.login-page .login-intro {background-image:linear-gradient(0deg,#001033fa,#0921499e),url(/images/elaris/mountain-sunrise.webp)}
+[data-theme=dark] .login-page .login-intro {background-image:linear-gradient(0deg,#051122fa,#0511226e),url(/images/elaris/heritage-dusk.webp)}
+.site-body .login-intro .eyebrow {color:#ffe49e}
+.site-body .login-intro :focus-visible {outline-color:white}
+.case-layout,.case-evidence,.case-comparison,.case-record,.case-score {min-width:0}
+.case-layout {display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:18px}
+.case-queue {display:none}
+@media(min-width:1260px) {
+  [data-theme=dark] .case-layout:has(.case-queue) {grid-template-columns:172px minmax(0,1fr)}
+  [data-theme=dark] .case-queue {display:grid;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:15px;position:sticky;top:18px;max-height:calc(100dvh - 36px);overflow:auto;padding:12px}
+  .case-queue h2 {font-size:11px;text-transform:uppercase;letter-spacing:.14em;font-weight:700;color:var(--primary);padding:8px 0}
+  .case-queue a {display:grid;gap:3px;border:1px solid var(--border);padding:10px;border-radius:9px;overflow-wrap:anywhere;font-size:14px}
+  .case-queue a:hover,.case-queue a:focus-visible {border-color:var(--primary);background:var(--accent)}
+  .case-queue span {color:var(--muted);font-size:13px}
+}
+.site-body .candidate-card {padding:0;gap:0;border-radius:16px;overflow:clip}
+.case-comparison {display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:16px;padding:20px;background:linear-gradient(135deg,var(--case),var(--accent));color:var(--primary)}
+.case-record {width:100%;background:color-mix(in srgb,var(--card) 78%,transparent);border-radius:12px;padding:16px;color:var(--foreground);font-size:15px}
+.case-record strong {display:block;margin-bottom:5px}
+.case-record p {color:var(--muted)}
+.case-illustration {text-align:center;font-size:12px;color:var(--muted)}
+.case-illustration img {width:clamp(150px,16vw,240px);margin:auto;filter:drop-shadow(0 10px 10px #081c3730)}
+.case-evidence {display:grid;gap:15px;padding:22px;align-content:start}
+.case-score {display:flex;gap:16px;align-items:center;border-bottom:1px solid var(--border);padding-bottom:14px}
+.case-score strong {width:92px;height:92px;padding:7px;border-radius:50%;flex-shrink:0}
+.case-score strong span {background:var(--card);display:grid;place-items:center;border-radius:50%;height:100%;font-size:23px;letter-spacing:-.04em}
+.case-score b {color:var(--primary)}
+.case-evidence .explain-grid {grid-template-columns:minmax(0,1fr);gap:10px}
+.case-evidence .candidate-reason strong,.case-evidence .candidate-next strong {display:block;font-size:1.16rem;margin-bottom:4px;color:var(--foreground)}
+[data-theme=dark] .case-evidence :is(.candidate-next strong,.candidate-reason strong) {font-size:1.5rem}
+.case-evidence .candidate-actions {border-color:var(--border)}
+.case-evidence .feedback-controls {margin:0}
+@media(min-width:900px) {
+  .report-card .candidate-list .candidate-card {grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}
+}
+@media(min-width:961px) {
+  .signed-in.header-inner {gap:16px}
+  .signed-in .theme-switch {border-radius:10px}
+  .signed-in .header-tools {flex:1}
+  .signed-in .staff-account {margin-top:auto}
+}
+@media(max-width:960px) {
+  .header-inner.signed-in {grid-template-columns:minmax(0,1fr) auto auto;gap:4px}
+  .site-header .theme-switch {padding:0;border:none}
+  .site-header .theme-switch span {display:none}
+  .signed-in .brand {min-width:0}
+  .signed-in .staff-account {gap:0}
+}
+@media(max-width:520px) {
+  .site-header .brand-mark,.signed-in .sign-out svg {display:none}
+  .site-header .brand {font-size:.95rem}
+  .site-header .shell {width:100%;padding-inline:10px}
+  .case-comparison,.case-evidence {padding:12px}
+  .case-record {padding:10px;font-size:14px}
+  .case-score strong {width:72px;height:72px;padding:5px}
+  .case-score strong span {font-size:18px}
+  .site-body .report-card {overflow:visible;padding:12px}
+  .report-card .report-card-header {display:contents}
+  .report-card .report-header-actions {position:sticky;top:0;z-index:3;align-self:start;background:var(--card);padding:6px 0}
+  .report-card .report-header-actions :is(a,button) {font-size:13px;padding-inline:9px}
+  .report-card :is(.candidate-actions,.manual-match-form,input,textarea,select) {scroll-margin-top:130px}
+}
+
+/* Shared controls, history, disclosures and secondary pages */
+.site-body :is(.report-desc,.history-cand-row,.empty-inline-box,.clarification-thread,.tracking-token-box,.confirm-danger-box,.status-summary-card,.item-photo-picker,.item-claim,.stay-option:has(input:checked),.trust-strip,.section-icon,.empty-icon,.claim-status,.register-columns,.item-row:hover,.activity-row:hover,.candidate-score-pill) {
+  background:var(--accent);color:var(--foreground);border-color:var(--border)
+}
+.site-body :is(.review-step .field-hint,.item-arrow) {color:var(--muted)}
+.site-body :is(.ambiguity-box,.database-notice,.stay-form-error) {background:var(--accent);color:var(--foreground);border-color:var(--primary)}
+.site-body .desk-title + .save-confirmation {background:var(--accent);color:var(--foreground)}
+.site-body .guest-claim-heading {color:var(--primary-foreground)}
+.site-body :is(.chart-bar-track,.score-track) {background:var(--border)}
+.site-body .search-input-wrap:focus-within {outline:2px solid var(--primary)}
+[data-portal=staff] :is(.dialog-panel,[role=dialog]) {color:var(--foreground)}
+[data-theme=dark] .site-body .chip-good li {background:#0e3a37;color:#a6f5d8}
+[data-theme=dark] .site-body .chip-missing li {background:#382e26;color:#ffe2b1}
+[data-theme=dark] .site-body .chip-conflict li {background:#462737;color:#ffc7c4}
+
+.elaris-shell main:not(:has(.edition)) {
+  --elaris-gold:var(--copper);--elaris-ivory:var(--ink);--elaris-champagne:var(--copper);
+  --elaris-gold-light:var(--ocean);--elaris-border:var(--edge);--elaris-border-subtle:var(--edge);
+  --elaris-ivory-muted:var(--copy);--elaris-ivory-subtle:var(--copy);
+  --surface:#fffefa;--success:#116339;--error:#923426;
+}
+[data-theme=dark] .elaris-shell main:not(:has(.edition)) {--surface:#3a111c;--success:#9ae8c2;--error:#ffa997}
+.elaris-shell main :is(.elaris-card,[class~="bg-[#090908]"],[class~="bg-[#0A0A09]"],[class~="bg-[#0A0A0A]"],[class~="bg-[#0B0B0A]"],[class~="bg-[#0B0B0B]"],[class~="bg-[#0C0C0B]"],[class~="bg-[#0D0D0C]"],[class~="bg-[#0D0D0D]"],[class~="bg-[#0D1611]"],[class~="bg-[#0E1813]"],[class~="bg-[#10100F]"],[class~="bg-[#111110]"],[class~="bg-[#121210]"],[class~="bg-[#121211]"],[class~="bg-[#121212]"],[class~="bg-[#14130F]"],[class~="bg-[#141310]"],[class~="bg-[#15130E]"],[class~="bg-[#151410]"]) {background:var(--surface);border-color:var(--edge)}
+.elaris-shell main :is(.elaris-input,.elaris-select,.elaris-select option,.elaris-textarea,.elaris-btn-outline) {background:var(--paper);color:var(--ink);border-color:color-mix(in srgb,var(--ink) 46%,transparent)}
+.elaris-shell main :is(.elaris-input,.elaris-textarea)::placeholder {color:var(--copy)}
+.elaris-shell main :is([class~="text-[#F8F4E9]"],[class~="hover:text-[#F8F4E9]"]:hover) {color:var(--ink)}
+.elaris-shell main :is([class~="text-[#D8D1C3]"],[class~="text-[#A89F8E]"],[class~="text-[#7D7668]"]) {color:var(--copy)}
+.elaris-shell main :is([class~="text-[#C9A96E]"],[class~="text-[#E8CF91]"],[class~="text-[#D4AF37]"],[class~="text-[#8C734A]"]) {color:var(--copper)}
+.elaris-shell main [class~="text-[#5FB889]"] {color:var(--success)}
+.elaris-shell main [class~="text-[#F2B5AC]"] {color:var(--error)}
+.elaris-shell main :is(.elaris-btn-gold,.elaris-btn-pill-gold) {background:var(--action);color:var(--on-action)}
+.elaris-shell main :is(.elaris-btn-gold,.elaris-btn-pill-gold):hover {box-shadow:0 6px 16px #071a3229;filter:brightness(1.1)}
+.elaris-shell main :is(.elaris-pass-surface,[class*="bg-gradient-to-t"],[class*="bg-[#0D0D0D]/"]) {
+  --ink:#fff6e2;--copper:#f7d59f;--copy:#e8e0d2;color:var(--ink)
+}
+.elaris-shell main :is(.elaris-daypicker,.elaris-daypicker .rdp-month_caption,.elaris-daypicker .rdp-weekday,.elaris-daypicker .rdp-root) {
+  --rdp-accent-color:var(--copper);--rdp-range_middle-color:var(--ink);--rdp-today-color:var(--copper);color:var(--ink)
+}
+@media(prefers-reduced-motion:reduce) {
+  [data-portal] *,[data-portal] ::before,[data-portal] ::after {transition:none!important;animation:none!important;scroll-behavior:auto!important}
+}
+.elaris-shell main .elaris-daypicker .rdp-root {
+  --rdp-range_start-date-background-color:#ebc46a;
+  --rdp-range_end-date-background-color:#ebc46a;
+  --rdp-range_start-color:#0d0d0d;
+  --rdp-range_end-color:#0d0d0d;
+}
+@media(min-width:1024px) and (max-width:1180px) {
+  .mast-line .mast-user {font-size:13px}
+  .mast-line .elaris-nav-link {font-size:13px;padding-inline:0}
+  .mast-line .mast-tools {gap:7px}
+  .mast-line .ink-action svg {display:none}
+}
+@media(max-width:370px) {
+  .resort-search .booking-line {gap:6px}
+  .resort-search .booking-line :is(input,select) {font-size:12px}
+  .resort-search .booking-line label {font-size:9px;letter-spacing:.04em}
+}

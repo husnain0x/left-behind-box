@@ -32,6 +32,9 @@ import "./globals.css";
 import "./elaris.css";
 import "./edition.css";
 import "./desk.css";
+import "./themes.css";
+import { cookies } from "next/headers";
+import { ThemeSwitch } from "@/components/portal-theme";
 
 const cormorant = Cormorant_Garamond({
   subsets: ["latin"],
@@ -66,7 +69,8 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const [staff, guest] = await Promise.all([getStaff(), getGuest()]);
+  const [staff, guest, preferences] = await Promise.all([getStaff(), getGuest(), cookies()]);
+  const readMode = (portal: string) => preferences.get(`elaris-${portal}-theme`)?.value === "dark" ? "dark" : "light";
 
   const staffHeader = (
     <header className="site-header">
@@ -75,6 +79,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           <span className="brand-mark"><Archive aria-hidden="true" size={21} strokeWidth={1.7} /></span>
           <span>Left-Behind Box</span>
         </Link>
+        <ThemeSwitch />
         {staff ? (
           <div className="header-tools">
             <nav className="staff-nav" aria-label="Primary navigation">
@@ -171,6 +176,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html lang="en" className={`${cormorant.variable} ${inter.variable}`}>
       <body>
         <AppShell
+          themes={{ guest: readMode("guest"), staff: readMode("staff") }}
           guest={guest ? { id: guest.id, name: guest.name, email: guest.email } : null}
           staffShellHeader={staffHeader}
           staffShellFooter={staffFooter}

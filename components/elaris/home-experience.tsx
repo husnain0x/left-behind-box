@@ -1,5 +1,6 @@
 "use client";
 
+import { usePortalTheme } from "@/components/portal-theme";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -17,7 +18,7 @@ interface HomeExperienceProps {
   defaultCheckOut: string;
 }
 
-const gallery = [
+const interiors = [
   { image: "room-family-suite", label: "Family suite", alt: "Sunlight across the ivory bed and lounge of a family suite" },
   { image: "facility-spa-pool", label: "Thermal pool", alt: "Indoor pool overlooking the mountains" },
   { image: "room-presidential-suite", label: "Presidential suite", alt: "Double-height suite overlooking the city at dusk" },
@@ -26,6 +27,13 @@ const gallery = [
 ];
 
 function Gallery() {
+  const { dark } = usePortalTheme();
+  const gallery = [
+    dark
+      ? { image: "heritage-dusk", label: "Heritage courtyard", alt: "Lanterns illuminating a courtyard pool at dusk" }
+      : { image: "mountain-sunrise", label: "Mountain retreat", alt: "Morning sunlight above the mountain pool" },
+    ...interiors,
+  ];
   const [active, setActive] = useState(0);
   const [viewport, api] = useEmblaCarousel({ loop: true, duration: 24 });
   useEffect(() => {
@@ -43,7 +51,7 @@ function Gallery() {
         {gallery.map(({image, alt}, i) => (
           <div className="stay-slide" key={image} aria-hidden={i !== active}>
             <Image className={i === 0 ? "hero-bg-image" : undefined} src={`/images/elaris/${image}.webp`}
-              fill sizes="(max-width: 760px) 100vw, 56vw" alt={alt} priority={i===0} />
+              fill sizes="(max-width: 760px) 1080px, 100vw" alt={alt} priority={i===0} />
           </div>
         ))}
       </div>
@@ -86,6 +94,7 @@ export function HomeExperience({
   defaultCheckIn,
   defaultCheckOut,
 }: HomeExperienceProps) {
+  const { dark } = usePortalTheme();
   const router = useRouter();
   const [checkIn, setCheckIn] = useState(defaultCheckIn);
   const [checkOut, setCheckOut] = useState(defaultCheckOut);
@@ -116,34 +125,16 @@ export function HomeExperience({
   const nextNight = checkIn ? new Date(Date.parse(checkIn)+86400000).toISOString().slice(0,10) : defaultCheckOut;
   return (
     <div className="edition">
-      <section className="stay-intro" aria-labelledby="elaris-hero-heading">
-        <div className="stay-copy">
-          <p className="folio">Élaris Hotels</p>
-          <h1 id="elaris-hero-heading">A quieter<br/><em>kind of luxury.</em></h1>
-          <p className="stay-blurb">Sunlit suites, slow mornings and a pool above the city. Make the most of your time away.</p>
-          <div className="stay-links">
-            <a className="ink-action" href="#availability">Plan your stay <ArrowRight/></a>
-            <Link className="text-action" href="/reserve?mode=ai"><Sparkles/>AI concierge</Link>
-          </div>
+      <section className="resort-hero" aria-labelledby="elaris-hero-heading">
+        <div className="resort-copy">
+          <p className="folio">{dark ? "The heritage collection" : "The mountain collection"}</p>
+          <h1 id="elaris-hero-heading">{dark ? "A city" : "Above"}<br/><em>{dark ? "in bloom." : "it all."}</em></h1>
+          <a className="text-action" href="#suites-heading">Explore the suites <ArrowUpRight /></a>
         </div>
         <Gallery />
-        <SunSeal />
-      </section>
-
-      <aside className="recovery-band demo-entry" aria-label="Left-Behind Box evaluator demo">
-        <div className="folio-icon"><Luggage size={35} strokeWidth={1.3}/></div>
-        <div className="recovery-title"><p>AI lost &amp; found</p><h2>Left-Behind Box</h2></div>
-        <p className="recovery-copy">Compare a fictional guest report with found items, review the evidence and make the staff decision.</p>
-        <Link href="/register">Try Lost &amp; Found Demo <ArrowUpRight/></Link>
-      </aside>
-
-      <section className="booking-paper" aria-labelledby="availability" >
-        <div className="edition-width">
-          <div className="section-heading"><h2 id="availability" tabIndex={-1}>Find your stay</h2>
-            <span>{nights > 0 ? `${nights} night${nights === 1 ? "" : "s"} · ` : ""}
-              {lowestDemoNightly !== null ? `Demo rates from ${formatMoney(lowestDemoNightly,"PKR")} per night` : "Choose your dates"}</span>
-          </div>
-          <form className="booking-line" onSubmit={handleAvailabilitySubmit}>
+        {dark && <SunSeal />}
+        <div className="resort-search">
+          <form aria-label="Find your stay" className="booking-line" onSubmit={handleAvailabilitySubmit}>
             <label>Check-in<input id="home-checkin" type="date" min={defaultCheckIn} value={checkIn} required
               onChange={e=>{const v=e.target.value; setCheckIn(v); if(v && v >= checkOut) setCheckOut(new Date(Date.parse(v)+86400000).toISOString().slice(0,10));}}/></label>
             <label>Check-out<input id="home-checkout" type="date" min={nextNight} required value={checkOut} onChange={e=>setCheckOut(e.target.value)}/></label>
@@ -160,10 +151,22 @@ export function HomeExperience({
         </div>
       </section>
 
+      <aside className="recovery-band demo-entry" aria-label="Left-Behind Box evaluator demo">
+        <div className="folio-icon"><Luggage size={35} strokeWidth={1.3}/></div>
+        <div className="recovery-title"><p>Left-Behind Box</p><h2>AI lost &amp; found</h2></div>
+        <p className="recovery-copy">Compare a fictional guest report with a found item and decide what to check next.</p>
+        <Link href="/register">Try Lost &amp; Found Demo <ArrowUpRight/></Link>
+      </aside>
+
       <section className="edition-width collection" aria-labelledby="suites-heading">
         <p className="folio">Accommodation</p>
         <div className="section-heading"><h2 id="suites-heading">Rooms &amp; suites</h2>
           <Link className="text-action" href="/rooms">All rooms <ArrowUpRight/></Link>
+        </div>
+        <div className="resort-details">
+          <span>{nights > 0 ? `${nights} night${nights === 1 ? "" : "s"} · ` : ""}
+            {lowestDemoNightly !== null ? `Demo rates from ${formatMoney(lowestDemoNightly,"PKR")} per night` : "Choose your dates"}</span>
+          <Link className="text-action" href="/reserve?mode=ai"><Sparkles/>AI concierge</Link>
         </div>
         <div className="suite-options" role="group" aria-label="Filter suite categories">
           {SUITE_FILTERS.map(f=><button key={f.id} type="button" aria-pressed={suiteFilter===f.id}

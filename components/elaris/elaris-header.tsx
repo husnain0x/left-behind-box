@@ -1,5 +1,6 @@
 "use client";
 
+import { ThemeSwitch } from "@/components/portal-theme";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -52,7 +53,7 @@ export function ElarisHeader({ guest }: { guest: NavGuest | null }) {
   const menuButton = useRef<HTMLButtonElement>(null);
   const reduceMotion = useReducedMotion();
 
-  const showAnnouncement = !bannerDismissed && !scrolled && !pathname.startsWith("/guest");
+  const showAnnouncement = pathname !== "/" && !bannerDismissed && !scrolled && !pathname.startsWith("/guest");
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 36);
@@ -202,6 +203,7 @@ export function ElarisHeader({ guest }: { guest: NavGuest | null }) {
           </nav>
 
           <div className="mast-tools">
+            <ThemeSwitch />
             {guest ? (
               <>
                 <Link href="/guest" className="mast-user" aria-label={guest.name}><UserRound size={16}/><span>{guest.name}</span></Link>

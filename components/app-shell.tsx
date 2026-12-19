@@ -1,5 +1,6 @@
 "use client";
 
+import { PortalTheme, type Portal } from "@/components/portal-theme";
 import { usePathname } from "next/navigation";
 import { ElarisFooter } from "@/components/elaris/elaris-footer";
 import { ElarisHeader } from "@/components/elaris/elaris-header";
@@ -24,13 +25,23 @@ export function isLuxuryHotelRoute(pathname: string) {
 }
 
 interface AppShellProps {
+  themes: Record<Portal, "light" | "dark">;
   guest: { id: string; name: string; email: string } | null;
   staffShellHeader: React.ReactNode;
   staffShellFooter: React.ReactNode;
   children: React.ReactNode;
 }
 
-export function AppShell({ guest, staffShellHeader, staffShellFooter, children }: AppShellProps) {
+export function AppShell({ themes, ...props }: AppShellProps) {
+  const portal = isLuxuryHotelRoute(usePathname() || "/") ? "guest" : "staff";
+  return (
+    <PortalTheme initial={themes} portal={portal}>
+      <PortalContent {...props} />
+    </PortalTheme>
+  );
+}
+
+function PortalContent({ guest, staffShellHeader, staffShellFooter, children }: Omit<AppShellProps, "themes">) {
   const pathname = usePathname() || "/";
   const luxury = isLuxuryHotelRoute(pathname);
 

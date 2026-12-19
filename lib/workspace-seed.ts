@@ -1,3 +1,4 @@
+import { DEMO_HEADSET_DESCRIPTION } from "@/lib/demo-headset";
 import "server-only";
 
 import { createHash, randomBytes, randomUUID } from "node:crypto";
@@ -160,7 +161,7 @@ export async function seedWorkspaceDemoData(client: PoolClient, workspaceId: str
     // Only newly registered sandboxes get this walkthrough record.
     ...(staffId && workspaceId === `user:${staffId}` ? [{
       category: "Electronics",
-      description: "Dark over-ear wireless headphones in a hard zip case with a crimson tag, found in the lobby.",
+      description: DEMO_HEADSET_DESCRIPTION,
       foundAt: "2026-12-10 11:30",
       roomId: null,
       shelf: "Cupboard B, Shelf 4",

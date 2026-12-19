@@ -278,7 +278,7 @@ export function SmartAvailabilityCalendar({
               <span className="text-[#E8CF91] font-semibold">50k</span> Weekend Rate
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="line-through opacity-50">18</span> Unavailable
+              <span className="line-through">18</span> Unavailable
             </span>
           </div>
 
