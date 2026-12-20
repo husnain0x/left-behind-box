@@ -19,19 +19,21 @@
 
 **Live application check · 20 December 2026:** The homepage and both sign-in pages loaded. The health endpoint reported a connected database, with Gemini configured as `gemini-3.5-flash-lite`. This endpoint verifies database connectivity and AI configuration, not an inference request, an authenticated workflow, email delivery or successful payment.
 
-## Product preview
+## Live product preview
 
-The repository includes historical screenshots from earlier builds. They illustrate the workflows below; they are **not current screenshots of every live page**.
+Screenshots captured from the actual deployed hotel website on **20 December 2026**. [View the complete live screenshot gallery (23 pages)](docs/screenshots/live-2026-12-20/README.md).
 
-| Hotel website | Room browsing |
+| Hotel homepage | Rooms & suites |
 | --- | --- |
-| ![Earlier Élaris homepage](docs/screenshots/extreme/live-prod-extreme-desktop-1440.png) | ![Room catalogue](docs/screenshots/elaris/rooms-catalogue.png) |
-| **Exclusive offers** | **Reservation calendar** |
-| ![Hotel offers](docs/screenshots/extreme/live-prod-extreme-offers.png) | ![Reservation calendar](docs/screenshots/extreme/reserve-calendar-step1.png) |
-| **Guest digital reservation pass** | **Front desk reservations** |
-| ![Guest reservation pass](docs/screenshots/extreme/guest-dashboard-pass.png) | ![Staff reservations](docs/screenshots/elaris/staff-reservations.png) |
-| **Staff operations dashboard** | **Lost-item AI matching** |
-| ![Operations dashboard](docs/screenshots/dashboard-desktop.png) | ![Reports and AI matching](docs/screenshots/reports-ai-desktop.png) |
+| ![Hotel homepage](docs/screenshots/live-2026-12-20/home.jpg) | ![Room catalogue](docs/screenshots/live-2026-12-20/rooms.jpg) |
+| **Offers** | **Reservation calendar** |
+| ![Current offers](docs/screenshots/live-2026-12-20/offers.jpg) | ![Reservation calendar](docs/screenshots/live-2026-12-20/reserve.jpg) |
+| **AI reservation concierge** | **Lost and found** |
+| ![AI reservation concierge](docs/screenshots/live-2026-12-20/ai-concierge.jpg) | ![Lost and found](docs/screenshots/live-2026-12-20/lost-and-found.jpg) |
+| **Guest portal sign-in** | **Staff portal sign-in** |
+| ![Guest sign-in](docs/screenshots/live-2026-12-20/guest-login.jpg) | ![Staff sign-in](docs/screenshots/live-2026-12-20/staff-login.jpg) |
+
+The public screenshot gallery includes the five suite detail pages, facilities, contact and policy pages, guest account entry, evaluator registration and public report/status forms. Authenticated dashboard screenshots require authorized demo access; the historical screenshots remain in the repository for earlier development evidence.
 
 ## 1. Élaris Hotels — hotel and guest experience
 
