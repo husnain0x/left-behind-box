@@ -4,7 +4,9 @@
 
 Élaris Hotels connects room reservations with a problem that often comes up after checkout. When a guest reports a missing item, **Left-Behind Box** helps staff compare the guest’s description with recovered belongings and verify ownership without publishing the hotel’s inventory.
 
-![Élaris Hotels homepage with a mountain retreat and room availability search](docs/screenshots/live-2026-12-20/home.jpg)
+**[▶ Watch the project demo · 3:45](https://left-behind-box.vercel.app/demo.html)** · [Read the project report](docs/PROJECT_REPORT.md) · [Download MP4](https://github.com/husnain0x/left-behind-box/raw/refs/heads/main/public/Elaris-Hotels-AI-Demo.mp4)
+
+[![Watch the Élaris Hotels and Left-Behind Box demo](docs/screenshots/live-2026-12-20/home.jpg)](https://left-behind-box.vercel.app/demo.html)
 
 [Browse the screenshot gallery](docs/screenshots/live-2026-12-20/README.md)
 
